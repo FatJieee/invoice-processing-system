@@ -1,0 +1,26 @@
+{
+  "name": "invoice-processing-system",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "pnpm -r --no-bail typecheck",
+    "lint": "eslint .",
+    "db:migrate": "pnpm --filter @ips/db migrate",
+    "seed": "pnpm --filter @ips/db seed",
+    "dev": "pnpm -r --parallel dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

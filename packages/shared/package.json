@@ -1,0 +1,15 @@
+{
+  "name": "@ips/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ips/core": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
