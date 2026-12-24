@@ -76,3 +76,11 @@ test('passes on the two document flags', () => {
 test('drops NUL characters, which PostgreSQL cannot store', () => {
   expect(data({ invoiceNumber: 'INV\u0000-1' }).invoiceNumber).toBe('INV-1');
 });
+
+test.each(['-', 'Nil', 'N/A', '—'])('tax printed as %j means no tax figure, not a failed reading', (taxAmount) => {
+  expect(data({ taxAmount }).taxSen).toBeNull();
+});
+
+test.each(['Malaysian Ringgit', 'Ringgit Malaysia (RM)', 'RM.', 'Malaysia Ringgit (MYR)'])('currency %j is ringgit', (currency) => {
+  expect(data({ currency }).currency).toBe('MYR');
+});

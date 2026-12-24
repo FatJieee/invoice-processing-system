@@ -33,7 +33,7 @@ test('lists newest first, twenty to a page, with the anomaly count', async () =>
   expect(first.body.items).toHaveLength(20);
   expect(first.body.items[0]).toEqual({
     id: ids[20], displayNo: expect.stringMatching(/^INV-\d{6}$/), status: 'needs_review',
-    supplierName: 'Acme Office Supplies', invoiceNumber: null, totalSen: 323_300,
+    supplierName: 'Acme Office Supplies', invoiceNumber: null, totalSen: 323_300, currency: 'MYR',
     anomalyCount: 0, createdAt: expect.any(String),
   });
   expect(second.body.items.map((i: { id: number }) => i.id)).toEqual([ids[0]]);

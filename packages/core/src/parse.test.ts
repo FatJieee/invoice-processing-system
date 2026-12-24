@@ -58,3 +58,23 @@ describe('lineTotalSen', () => {
     expect(lineTotalSen(9_999_999_001, 1_000_001)).toBe(10_000_009_000_999);
   });
 });
+
+describe('common printed forms', () => {
+  test.each([
+    ['100 pcs', 100_000],
+    ['3 months', 3000],
+    ['2.5kg', 2500],
+    ['10.0000', 10_000],
+    ['4 pcs.', 4000],
+  ])('quantity %j', (raw, milli) => {
+    expect(parseQuantityMilli(raw)).toBe(milli);
+  });
+
+  test.each(['pcs', '2 x 3', '10.0001'])('quantity %j is still rejected', (raw) => {
+    expect(parseQuantityMilli(raw)).toBeNull();
+  });
+
+  test.each(['03.04.2026', '3rd April 2026', 'April 3rd, 2026'])('date %j is 3 April', (raw) => {
+    expect(parseDate(raw)).toBe('2026-04-03');
+  });
+});

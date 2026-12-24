@@ -19,7 +19,9 @@ function markerCurrency(marker: string): string {
 function toScaled(text: string, scale: number): number | null {
   const match = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/.exec(text);
   if (!match) return null;
-  const fraction = match[2] ?? '';
+  let fraction = match[2] ?? '';
+  // Extra zeros lose nothing: "10.0000" is 10.
+  if (fraction.length > scale) fraction = fraction.replace(/0+$/, '');
   if (fraction.length > scale) return null;
   const value = Number(match[1]!.replaceAll(',', '') + fraction.padEnd(scale, '0'));
   return Number.isSafeInteger(value) && value <= MAX_SEN ? value : null;
@@ -49,7 +51,9 @@ export function parseAmount(raw: string): { sen: number; currency: string | null
 }
 
 export function parseQuantityMilli(raw: string): number | null {
-  const { negative, rest } = splitSign(raw.trim());
+  // A unit printed after the number ("100 pcs") is not part of the quantity.
+  const number = raw.trim().replace(/(\d\)?)\s*[A-Za-z]{1,10}\.?$/, '$1');
+  const { negative, rest } = splitSign(number);
   const milli = toScaled(rest, 3);
   if (milli === null) return null;
   return negative ? -milli : milli;
@@ -75,8 +79,8 @@ function isoDate(year: number, month: number, day: number): string | null {
 
 /** Day-month-year order, English month names, or ISO. Returns YYYY-MM-DD. */
 export function parseDate(raw: string): string | null {
-  const text = raw.trim();
-  let match = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+  const text = raw.trim().replace(/\b(\d{1,2})(st|nd|rd|th)\b/i, '$1');
+  let match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
   if (match) return isoDate(Number(match[3]), Number(match[2]), Number(match[1]));
 
   match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);

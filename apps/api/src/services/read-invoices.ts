@@ -15,6 +15,7 @@ const summary = (row: Row, anomalyCount: number): InvoiceSummary => ({
   supplierName: row.supplierNameRaw,
   invoiceNumber: row.invoiceNumber,
   totalSen: row.totalSen,
+  currency: row.currency,
   anomalyCount,
   createdAt: row.createdAt.toISOString(),
 });
@@ -49,7 +50,6 @@ export async function getInvoice(db: Db, id: number): Promise<InvoiceDetail | nu
     poNumber: row.poNumber,
     invoiceDate: row.invoiceDate,
     dueDate: row.dueDate,
-    currency: row.currency,
     taxSen: row.taxSen,
     bankAccounts: row.bankAccounts,
     lines: lines.map((line) => ({

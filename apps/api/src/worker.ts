@@ -11,7 +11,7 @@ export function startWorker(deps: ExtractionDeps, intervalMs = 60_000): Worker {
   const drain = async () => {
     do {
       again = false;
-      for (;;) {
+      while (!stopped) {
         const claim = await claimNext(deps.db, deps.now());
         if (!claim) break;
         try {
@@ -41,9 +41,10 @@ export function startWorker(deps: ExtractionDeps, intervalMs = 60_000): Worker {
   return {
     kick,
     async stop() {
+      // Set first, so that only the invoice in hand is finished.
+      stopped = true;
       clearInterval(timer);
       await running;
-      stopped = true;
     },
   };
 }

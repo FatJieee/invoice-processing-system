@@ -2,6 +2,7 @@ import path from 'node:path';
 import { createDb, loadDotEnv, repoRoot } from '@ips/db';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import { listen } from './listen.js';
 import { deepseekExtractor } from './llm/deepseek.js';
 import { localStorage } from './storage/local.js';
 import { startWorker } from './worker.js';
@@ -20,16 +21,21 @@ const worker = startWorker({
   now: () => new Date(),
 });
 
-// There is no login yet, so the server must not be reachable from other machines.
-const server = createApp({
+const app = createApp({
   db: connection.db,
   storage,
   onUploaded: worker.kick,
   webDir: path.join(repoRoot, 'apps/web/dist'),
-}).listen(config.port, '127.0.0.1', () => {
-  console.log(`API on http://127.0.0.1:${config.port}`);
-  worker.kick();
 });
+
+const server = await listen(app, config.port).catch(async (error: NodeJS.ErrnoException) => {
+  console.error(`Cannot listen on port ${config.port}: ${error.code ?? error.name}`);
+  await worker.stop();
+  await connection.close();
+  process.exit(1);
+});
+console.log(`API on http://127.0.0.1:${config.port}`);
+worker.kick();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

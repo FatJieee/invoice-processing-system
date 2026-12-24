@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { formatDate, formatQty, formatRM, formatValue } from './format.js';
+import { formatDate, formatMoney, formatQty, formatRM, formatValue } from './format.js';
+import { notChecked } from './labels.js';
 
 test('money is shown in ringgit from integer sen', () => {
   expect(formatRM(123450)).toBe('RM 1,234.50');
@@ -25,4 +26,20 @@ test('anomaly values follow their unit', () => {
   expect(formatValue('11000', 'qty_milli')).toBe('11');
   expect(formatValue('9999 0000', null)).toBe('9999 0000');
   expect(formatValue(null, 'sen')).toBe('—');
+});
+
+test('money in another currency is never labelled RM', () => {
+  expect(formatMoney(10_000, 'USD')).toBe('USD 100.00');
+  expect(formatMoney(-5, 'SGD')).toBe('-SGD 0.05');
+  expect(formatMoney(10_000, 'MYR')).toBe('RM 100.00');
+  expect(formatMoney(10_000, null)).toBe('RM 100.00');
+  expect(formatValue('10000', 'sen', 'USD')).toBe('USD 100.00');
+});
+
+test('every check that could not be done is named', () => {
+  expect(notChecked(null)).toEqual([]);
+  expect(notChecked({ total: 'not_checkable', price: 'pass', duplicate: 'not_checkable', po: 'fail' })).toEqual([
+    'Total',
+    'Duplicate invoice',
+  ]);
 });

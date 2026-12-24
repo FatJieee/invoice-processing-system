@@ -52,3 +52,19 @@ export const REJECT: Record<string, string> = {
   damaged: 'The PDF is damaged.',
   too_many_pages: 'The PDF has more than 10 pages.',
 };
+
+const CHECK: Record<string, string> = {
+  lineTotals: 'Line amounts',
+  total: 'Total',
+  po: 'Purchase order',
+  supplier: 'Supplier matches the PO',
+  quantity: 'Quantity',
+  price: 'Unit price',
+  duplicate: 'Duplicate invoice',
+  bankAccount: 'Bank account',
+};
+
+export const notChecked = (checks: Record<string, string> | null): string[] =>
+  Object.entries(checks ?? {})
+    .filter(([, result]) => result === 'not_checkable')
+    .map(([name]) => CHECK[name] ?? name);

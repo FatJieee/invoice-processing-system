@@ -1,7 +1,7 @@
 import type { InvoiceList } from '@ips/shared';
 import { useState } from 'react';
 import { inProgress, useResource } from '../api.js';
-import { formatRM } from '../format.js';
+import { formatMoney } from '../format.js';
 import { REJECT, STATUS } from '../labels.js';
 
 const busy = (list: InvoiceList) => list.items.some((item) => inProgress(item.status));
@@ -54,7 +54,7 @@ export function List() {
                 <td><a href={`#/invoices/${item.id}`}>{item.displayNo}</a></td>
                 <td>{item.supplierName ?? '—'}</td>
                 <td>{item.invoiceNumber ?? '—'}</td>
-                <td className="num">{formatRM(item.totalSen)}</td>
+                <td className="num">{formatMoney(item.totalSen, item.currency)}</td>
                 <td>{STATUS[item.status] ?? item.status}</td>
                 <td className="num">{item.anomalyCount}</td>
               </tr>

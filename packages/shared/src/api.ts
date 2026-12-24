@@ -9,6 +9,7 @@ export type InvoiceSummary = {
   supplierName: string | null;
   invoiceNumber: string | null;
   totalSen: number | null;
+  currency: string | null;
   anomalyCount: number;
   createdAt: string;
 };
@@ -20,7 +21,6 @@ export type InvoiceDetail = InvoiceSummary & {
   poNumber: string | null;
   invoiceDate: string | null;
   dueDate: string | null;
-  currency: string | null;
   taxSen: number | null;
   bankAccounts: string[];
   lines: Omit<InvoiceLine, 'poLineId'>[];

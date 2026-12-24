@@ -1,7 +1,7 @@
 import type { InvoiceDetail } from '@ips/shared';
 import { inProgress, useResource } from '../api.js';
-import { formatDate, formatQty, formatRM, formatValue } from '../format.js';
-import { ANOMALY, BLOCKER, FAILURE, STATUS } from '../labels.js';
+import { formatDate, formatMoney, formatQty, formatValue } from '../format.js';
+import { ANOMALY, BLOCKER, FAILURE, notChecked, STATUS } from '../labels.js';
 
 const busy = (invoice: InvoiceDetail) => inProgress(invoice.status);
 
@@ -10,6 +10,8 @@ export function Detail({ id }: { id: string }) {
   const { data: invoice, error } = useResource<InvoiceDetail>(`/api/invoices/${id}`, busy);
   if (!invoice) return <p>{error ?? 'Loading…'}</p>;
 
+  const money = (sen: number | null) => formatMoney(sen, invoice.currency);
+  const skipped = notChecked(invoice.checks);
   const fields: [string, string][] = [
     ['Supplier', invoice.supplierName ?? '—'],
     ['Invoice number', invoice.invoiceNumber ?? '—'],
@@ -17,8 +19,8 @@ export function Detail({ id }: { id: string }) {
     ['Invoice date', formatDate(invoice.invoiceDate)],
     ['Due date', formatDate(invoice.dueDate)],
     ['Currency', invoice.currency ?? '—'],
-    ['Tax', formatRM(invoice.taxSen)],
-    ['Total', formatRM(invoice.totalSen)],
+    ['Tax', money(invoice.taxSen)],
+    ['Total', money(invoice.totalSen)],
     ['Bank account', invoice.bankAccounts.join(', ') || '—'],
   ];
 
@@ -29,7 +31,7 @@ export function Detail({ id }: { id: string }) {
       <p><strong>{STATUS[invoice.status] ?? invoice.status}</strong> · {invoice.originalFilename}</p>
       {invoice.failureReason && <p className="error">{FAILURE[invoice.failureReason] ?? invoice.failureReason}</p>}
       {inProgress(invoice.status) && <p role="status">Reading the invoice…</p>}
-      {invoice.checks?.bankAccount === 'not_checkable' && <p className="warning">Bank account not checked</p>}
+      {skipped.length > 0 && <p className="warning">Not checked: {skipped.join(', ')}</p>}
 
       {invoice.anomalies.length > 0 && (
         <>
@@ -43,10 +45,10 @@ export function Detail({ id }: { id: string }) {
                 <tr key={index}>
                   <td>{ANOMALY[anomaly.code] ?? anomaly.code}</td>
                   <td>{anomaly.lineNo ?? '—'}</td>
-                  <td>{formatValue(anomaly.expected, anomaly.diffUnit)}</td>
-                  <td>{formatValue(anomaly.actual, anomaly.diffUnit)}</td>
+                  <td>{formatValue(anomaly.expected, anomaly.diffUnit, invoice.currency)}</td>
+                  <td>{formatValue(anomaly.actual, anomaly.diffUnit, invoice.currency)}</td>
                   <td className="num">
-                    {anomaly.diffValue === null ? '—' : formatValue(String(anomaly.diffValue), anomaly.diffUnit)}
+                    {anomaly.diffValue === null ? '—' : formatValue(String(anomaly.diffValue), anomaly.diffUnit, invoice.currency)}
                   </td>
                 </tr>
               ))}
@@ -83,8 +85,8 @@ export function Detail({ id }: { id: string }) {
                   <td>{line.itemCode ?? '—'}</td>
                   <td>{line.description ?? '—'}</td>
                   <td className="num">{formatQty(line.quantityMilli)}</td>
-                  <td className="num">{formatRM(line.unitPriceSen)}</td>
-                  <td className="num">{formatRM(line.lineTotalSen)}</td>
+                  <td className="num">{money(line.unitPriceSen)}</td>
+                  <td className="num">{money(line.lineTotalSen)}</td>
                 </tr>
               ))}
             </tbody>

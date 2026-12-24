@@ -4,7 +4,7 @@ import path from 'node:path';
 import { invoices, llmCalls, seed } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
 import { asc, eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { makePdf } from '../../test/fixtures.js';
 import { loadInvoice } from '../../test/invoice-data.js';
 import type { CallResult } from '../llm/extractor.js';
@@ -215,7 +215,24 @@ test('the worker drains the queue when kicked and stops cleanly', async () => {
   const second = await uploadPdf();
   const worker = startWorker(deps([content(), content(answer({ invoiceNumber: 'INV-1002' }))]), 60_000);
   worker.kick();
+  await vi.waitFor(async () => expect((await loadInvoice(t.db, second)).status).toBe('ready'), { timeout: 10_000 });
   await worker.stop();
   expect((await loadInvoice(t.db, first)).status).toBe('ready');
-  expect((await loadInvoice(t.db, second)).status).toBe('ready');
+});
+
+test('stopping finishes the invoice in hand and starts no other', async () => {
+  await uploadPdf();
+  const second = await uploadPdf();
+  const worker = startWorker(deps([content(), content()]), 60_000);
+  worker.kick();
+  await worker.stop();
+  expect(calls).toBe(1);
+  expect((await loadInvoice(t.db, second)).status).toBe('received');
+});
+
+test('a failed model call is logged with its status, without the invoice text', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const invoice = await extract([failure(false)], [['SECRET-ACCOUNT 5123']]);
+  expect(log.mock.calls.flat().join(' ')).toBe(`Invoice ${invoice.id}: model call failed: HTTP 503`);
+  log.mockRestore();
 });

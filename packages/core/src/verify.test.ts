@@ -204,3 +204,9 @@ describe('blockers', () => {
     expect(run({ taxSen: 0, totalSen: 305_000 }).blockers).toEqual([]);
   });
 });
+
+test('a price in another currency is not compared with the ringgit PO price', () => {
+  const result = run({ currency: 'USD' });
+  expect(result.checks.price).toBe('not_checkable');
+  expect(codes(result)).not.toContain('PRICE_MISMATCH');
+});

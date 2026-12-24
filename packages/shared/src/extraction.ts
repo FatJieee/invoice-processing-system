@@ -30,7 +30,7 @@ export type ParsedExtraction =
 
 function currencyCode(value: string): string {
   const upper = value.toUpperCase();
-  if (/^(RM|MYR|RINGGIT( MALAYSIA)?)$/.test(upper)) return 'MYR';
+  if (/^(RM\.?|MYR|(MALAYSIAN? )?RINGGIT( MALAYSIA)?)( ?\((RM|MYR)\))?$/.test(upper)) return 'MYR';
   if (upper === '$' || upper === 'US$') return 'USD';
   return upper;
 }
@@ -69,7 +69,8 @@ export function parseExtraction(content: string): ParsedExtraction {
     invoiceDate: convert('invoiceDate', raw.invoiceDate, parseDate),
     dueDate: convert('dueDate', raw.dueDate, parseDate),
     currency: null,
-    taxSen: money('taxAmount', raw.taxAmount),
+    // A dash or "Nil" states no figure. It stays unknown rather than being assumed to be zero.
+    taxSen: money('taxAmount', /^(-|–|—|nil|n\/a)$/i.test(raw.taxAmount ?? '') ? null : raw.taxAmount),
     totalSen: money('totalAmount', raw.totalAmount),
     bankAccounts: (raw.bankAccounts ?? []).filter((account): account is string => account !== null),
     lines: raw.lines.map((line, index) => ({

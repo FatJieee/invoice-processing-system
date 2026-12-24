@@ -108,6 +108,8 @@ export function verify(invoice: InvoiceData, ref: Reference): Verification {
     report('SUPPLIER_MISMATCH', { expected: po.supplierName, actual: invoice.supplierName });
   }
 
+  // A price in another currency cannot be compared with the ringgit price on the PO.
+  const foreign = invoice.currency !== null && !/^(RM|MYR)$/i.test(invoice.currency);
   const billed = new Map<number, { poLine: PoLine; quantityMilli: number; lineNo: number }>();
   if (!po || lines.length === 0) {
     mark('quantity', 'not_checkable');
@@ -130,7 +132,7 @@ export function verify(invoice: InvoiceData, ref: Reference): Verification {
       entry.quantityMilli += line.quantityMilli;
       billed.set(poLine.id, entry);
     }
-    if (line.unitPriceSen === null) {
+    if (line.unitPriceSen === null || foreign) {
       mark('price', 'not_checkable');
     } else if (line.unitPriceSen !== poLine.unitPriceSen) {
       mark('price', 'fail');

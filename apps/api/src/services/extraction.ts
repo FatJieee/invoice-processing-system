@@ -157,6 +157,7 @@ export async function runExtraction(deps: ExtractionDeps, claim: Claim): Promise
 
     if (result.kind === 'error') {
       await recordCall(deps, claim, result, 'transport_error');
+      console.error(`Invoice ${claim.id}: model call failed: ${result.message}`);
       if (!result.retryable) return await fail(deps, claim, 'llm_rejected');
       const delay = TRANSPORT_DELAYS_MS[transportFailures++];
       if (delay === undefined) return await fail(deps, claim, 'llm_unavailable');
