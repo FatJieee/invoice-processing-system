@@ -15,6 +15,10 @@ test('reads the settings, with storage relative to the repository', () => {
   expect(config.llm.model).toBe('deepseek-flash');
 });
 
+test('refuses a model with no price', () => {
+  expect(() => loadConfig({ ...env, LLM_MODEL: 'mystery' })).toThrow('mystery');
+});
+
 test.each(Object.keys(env))('refuses to start without %s', (key) => {
   expect(() => loadConfig({ ...env, [key]: '' })).toThrow(key);
 });
