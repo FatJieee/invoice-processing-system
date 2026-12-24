@@ -72,3 +72,7 @@ test('passes on the two document flags', () => {
   const result = parse({ isInvoice: false, containsMultipleInvoices: true });
   expect(result).toMatchObject({ ok: true, isInvoice: false, multiple: true });
 });
+
+test('drops NUL characters, which PostgreSQL cannot store', () => {
+  expect(data({ invoiceNumber: 'INV\u0000-1' }).invoiceNumber).toBe('INV-1');
+});

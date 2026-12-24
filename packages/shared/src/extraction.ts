@@ -5,7 +5,7 @@ import { z } from 'zod';
 const printed = z
   .union([z.string().max(500), z.number().transform(String)])
   .nullish()
-  .transform((value) => value?.trim() || null);
+  .transform((value) => value?.replaceAll('\u0000', '').trim() || null);
 
 export const extractionSchema = z.object({
   supplierName: printed,
