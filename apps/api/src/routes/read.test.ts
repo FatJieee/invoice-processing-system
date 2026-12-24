@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { invoices, seed } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
 import type { Express } from 'express';
@@ -78,4 +81,16 @@ test('an invoice not yet checked has no check results', async () => {
 
 test.each([['999999', 404], ['abc', 400], ['0', 400], ['99999999999999999999', 400]])('id %s gives %i', async (id, code) => {
   expect((await request(app).get(`/api/invoices/${id}`)).status).toBe(code);
+});
+
+test('serves the built web page, and still answers unknown API paths with 404', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ips-web-'));
+  writeFileSync(path.join(dir, 'index.html'), '<title>app</title>');
+  const withWeb = createApp({ db: t.db, storage: localStorage('unused'), onUploaded: () => {}, webDir: dir });
+  try {
+    expect((await request(withWeb).get('/')).text).toContain('<title>app</title>');
+    expect((await request(withWeb).get('/api/nothing')).status).toBe(404);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

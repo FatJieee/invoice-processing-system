@@ -1,4 +1,5 @@
-import { createDb, loadDotEnv } from '@ips/db';
+import path from 'node:path';
+import { createDb, loadDotEnv, repoRoot } from '@ips/db';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { deepseekExtractor } from './llm/deepseek.js';
@@ -20,7 +21,12 @@ const worker = startWorker({
 });
 
 // There is no login yet, so the server must not be reachable from other machines.
-const server = createApp({ db: connection.db, storage, onUploaded: worker.kick }).listen(config.port, '127.0.0.1', () => {
+const server = createApp({
+  db: connection.db,
+  storage,
+  onUploaded: worker.kick,
+  webDir: path.join(repoRoot, 'apps/web/dist'),
+}).listen(config.port, '127.0.0.1', () => {
   console.log(`API on http://127.0.0.1:${config.port}`);
   worker.kick();
 });

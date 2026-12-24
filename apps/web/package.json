@@ -2,9 +2,6 @@
   "name": "@ips/web",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "dev": "vite",

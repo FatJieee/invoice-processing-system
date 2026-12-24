@@ -1,0 +1,54 @@
+export const STATUS: Record<string, string> = {
+  received: 'Received',
+  extracting: 'Extracting',
+  needs_review: 'Needs review',
+  ready: 'Ready',
+  pending_approval: 'Pending approval',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+
+export const ANOMALY: Record<string, string> = {
+  TOTAL_MISMATCH: 'Total does not add up',
+  LINE_TOTAL_MISMATCH: 'Line amount is wrong',
+  MISSING_FIELD: 'Field missing',
+  UNSUPPORTED_CURRENCY: 'Currency is not MYR',
+  SUPPLIER_UNKNOWN: 'Supplier not registered',
+  SUPPLIER_MISMATCH: 'Supplier differs from the PO',
+  PO_NOT_FOUND: 'Purchase order not found',
+  PO_LINE_UNMATCHED: 'Line is not on the PO',
+  QTY_MISMATCH: 'Quantity exceeds the PO',
+  PRICE_MISMATCH: 'Unit price differs from the PO',
+  DUPLICATE_INVOICE: 'Duplicate invoice number',
+  BANK_ACCOUNT_MISMATCH: 'Bank account not registered',
+};
+
+export const BLOCKER: Record<string, string> = {
+  SUPPLIER_UNMATCHED: 'The supplier is not registered',
+  MISSING_INVOICE_NUMBER: 'No invoice number',
+  MISSING_TOTAL: 'No total',
+  NO_LINES: 'No line items',
+  INCOMPLETE_LINE: 'A line is missing quantity, price or amount',
+  UNSUPPORTED_CURRENCY: 'The currency is not MYR',
+  NON_POSITIVE_VALUE: 'Zero or negative values are not supported',
+};
+
+export const FAILURE: Record<string, string> = {
+  no_text: 'No readable text (scanned or picture page)',
+  invalid_output: 'The invoice could not be read reliably',
+  llm_unavailable: 'The extraction service was unavailable',
+  llm_rejected: 'The extraction service refused the request',
+  not_invoice: 'This does not look like an invoice',
+  multiple_invoices: 'The file holds more than one invoice',
+  interrupted: 'Processing was interrupted',
+  file_unreadable: 'The stored file could not be read',
+};
+
+export const REJECT: Record<string, string> = {
+  empty: 'The file is empty.',
+  too_large: 'The file is larger than 10 MB.',
+  not_pdf: 'The file is not a PDF.',
+  encrypted: 'The PDF is password protected or encrypted.',
+  damaged: 'The PDF is damaged.',
+  too_many_pages: 'The PDF has more than 10 pages.',
+};

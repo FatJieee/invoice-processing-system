@@ -4,7 +4,7 @@ import multer from 'multer';
 import { invoiceRoutes } from './routes/invoices.js';
 import type { FileStorage } from './storage/local.js';
 
-export type AppDeps = { db: Db; storage: FileStorage; onUploaded(): void };
+export type AppDeps = { db: Db; storage: FileStorage; onUploaded(): void; webDir?: string };
 
 const onError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) {
@@ -24,6 +24,7 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use('/api/invoices', invoiceRoutes(deps));
+  if (deps.webDir) app.use(express.static(deps.webDir));
   app.use(onError);
   return app;
 }
