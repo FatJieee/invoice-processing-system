@@ -1,4 +1,4 @@
-import { invoiceAnomalies, invoiceLines, invoices, type Db } from '@ips/db';
+import { auditLogs, invoiceAnomalies, invoiceLines, invoices, users, type Db } from '@ips/db';
 import { asc, eq } from 'drizzle-orm';
 
 /** An invoice as extraction would leave it, matching seed PO-2026-0001 exactly. */
@@ -32,3 +32,18 @@ export async function loadInvoice(db: Db, id: number) {
     .select().from(invoiceLines).where(eq(invoiceLines.invoiceId, id)).orderBy(asc(invoiceLines.lineNo));
   return { ...invoice!, anomalies, lines, codes: anomalies.map((a) => a.code) };
 }
+
+/** Two users, for the columns an approval needs. */
+export async function insertDeciders(db: Db): Promise<{ submittedBy: number; decidedBy: number }> {
+  const rows = await db
+    .insert(users)
+    .values([
+      { email: 'submitter@example.test', name: 'S', role: 'processor', passwordHash: 'x' },
+      { email: 'decider@example.test', name: 'D', role: 'manager', passwordHash: 'x' },
+    ])
+    .returning({ id: users.id });
+  return { submittedBy: rows[0]!.id, decidedBy: rows[1]!.id };
+}
+
+export const auditOf = (db: Db, invoiceId: number) =>
+  db.select().from(auditLogs).where(eq(auditLogs.invoiceId, invoiceId)).orderBy(asc(auditLogs.id));

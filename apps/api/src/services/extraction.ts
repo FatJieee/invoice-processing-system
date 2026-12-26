@@ -7,7 +7,9 @@ import type { CallResult, InvoiceExtractor } from '../llm/extractor.js';
 import { costMicroUsd } from '../llm/pricing.js';
 import { inspectPdf } from '../pdf/inspect.js';
 import type { FileStorage } from '../storage/local.js';
-import { verifyAndStore } from './verify-invoice.js';
+import { writeAudit } from './audit.js';
+import { lockInvoices } from './locks.js';
+import { loadPo, resolveIdentity, verifyAndStore } from './verify-invoice.js';
 
 export const LEASE_MS = 5 * 60_000;
 const MAX_CLAIMS = 2;
@@ -34,13 +36,17 @@ const leaseFrom = (now: Date) => new Date(now.getTime() + LEASE_MS);
 
 export async function claimNext(db: Db, now: Date): Promise<Claim | null> {
   const expired = and(eq(invoices.status, 'extracting'), lt(invoices.leaseUntil, now));
-  await db
-    .update(invoices)
-    .set({
-      status: 'needs_review', failureReason: 'interrupted', attemptToken: null, leaseUntil: null,
-      version: sql`${invoices.version} + 1`, updatedAt: now,
-    })
-    .where(and(expired, gte(invoices.extractionAttempts, MAX_CLAIMS)));
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(invoices)
+      .set({
+        status: 'needs_review', failureReason: 'interrupted', attemptToken: null, leaseUntil: null,
+        version: sql`${invoices.version} + 1`, updatedAt: now,
+      })
+      .where(and(expired, gte(invoices.extractionAttempts, MAX_CLAIMS)))
+      .returning({ id: invoices.id });
+    for (const { id } of rows) await auditFailure(tx, id, 'interrupted');
+  });
 
   const attemptToken = randomUUID();
   const next = sql`(
@@ -63,14 +69,24 @@ export async function claimNext(db: Db, now: Date): Promise<Claim | null> {
 const owned = (claim: Claim) =>
   and(eq(invoices.id, claim.id), eq(invoices.attemptToken, claim.attemptToken), eq(invoices.status, 'extracting'));
 
+const auditFailure = (tx: Db, invoiceId: number, failureReason: FailureReason) =>
+  writeAudit(tx, {
+    invoiceId, actorId: null, action: 'extraction_failed',
+    before: { status: 'extracting' }, after: { status: 'needs_review', failureReason },
+  });
+
 async function fail(deps: ExtractionDeps, claim: Claim, reason: FailureReason): Promise<void> {
-  await deps.db
-    .update(invoices)
-    .set({
-      status: 'needs_review', failureReason: reason, attemptToken: null, leaseUntil: null,
-      version: sql`${invoices.version} + 1`, updatedAt: deps.now(),
-    })
-    .where(owned(claim));
+  await deps.db.transaction(async (tx) => {
+    const rows = await tx
+      .update(invoices)
+      .set({
+        status: 'needs_review', failureReason: reason, attemptToken: null, leaseUntil: null,
+        version: sql`${invoices.version} + 1`, updatedAt: deps.now(),
+      })
+      .where(owned(claim))
+      .returning({ id: invoices.id });
+    if (rows.length > 0) await auditFailure(tx, claim.id, reason);
+  });
 }
 
 /** False when another worker has taken the invoice over. */
@@ -104,13 +120,19 @@ async function save(
   data: InvoiceData,
   failureReason: FailureReason | null,
 ): Promise<void> {
+  const invoiceNumberNormalized = data.invoiceNumber ? normalizeInvoiceNumber(data.invoiceNumber) : null;
   await deps.db.transaction(async (tx) => {
+    const identity = await resolveIdentity(tx, {
+      supplierManual: false, supplierId: null, supplierNameRaw: data.supplierName, invoiceNumberNormalized,
+    });
+    const po = await loadPo(tx, data.poNumber);
+    await lockInvoices(tx, { invoiceId: claim.id, identities: [identity], poIds: [po?.id] });
     const rows = await tx
       .update(invoices)
       .set({
         supplierNameRaw: data.supplierName,
         invoiceNumber: data.invoiceNumber,
-        invoiceNumberNormalized: data.invoiceNumber ? normalizeInvoiceNumber(data.invoiceNumber) : null,
+        invoiceNumberNormalized,
         poNumber: data.poNumber,
         invoiceDate: data.invoiceDate,
         dueDate: data.dueDate,
@@ -130,7 +152,11 @@ async function save(
     if (data.lines.length > 0) {
       await tx.insert(invoiceLines).values(data.lines.map((line) => ({ ...line, invoiceId: claim.id })));
     }
-    await verifyAndStore(tx, claim.id);
+    const status = await verifyAndStore(tx, claim.id);
+    await writeAudit(tx, {
+      invoiceId: claim.id, actorId: null, action: 'extracted',
+      before: { status: 'extracting' }, after: { status, failureReason },
+    });
   });
 }
 

@@ -4,11 +4,14 @@ import {
   invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
   supplierAliases, supplierBankAccounts, suppliers, type Db,
 } from '@ips/db';
-import { and, asc, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, lt, ne, or } from 'drizzle-orm';
+import { writeAudit } from './audit.js';
+import { ConflictError, lockInvoices, type Identity, type InvoiceRow } from './locks.js';
 
-type InvoiceRow = typeof invoices.$inferSelect;
+/** Decided invoices are records: they are never checked or changed again. */
+const FINAL = new Set(['approved', 'rejected']);
 
-async function findSupplierId(tx: Db, name: string | null): Promise<number | null> {
+export async function findSupplierId(tx: Db, name: string | null): Promise<number | null> {
   const normalized = name ? normalizeSupplierName(name) : '';
   if (!normalized) return null;
   const [byName] = await tx.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.nameNormalized, normalized));
@@ -18,7 +21,7 @@ async function findSupplierId(tx: Db, name: string | null): Promise<number | nul
   return byAlias?.id ?? null;
 }
 
-async function loadPo(tx: Db, poNumber: string | null): Promise<Reference['po']> {
+export async function loadPo(tx: Db, poNumber: string | null): Promise<Reference['po']> {
   if (!poNumber) return null;
   const [po] = await tx
     .select({ id: purchaseOrders.id, supplierId: purchaseOrders.supplierId, supplierName: suppliers.name })
@@ -30,10 +33,20 @@ async function loadPo(tx: Db, poNumber: string | null): Promise<Reference['po']>
   return { ...po, lines };
 }
 
-/** Serialises everything about one supplier's invoice number until the transaction ends. */
-async function lockIdentity(tx: Db, supplierId: number, number: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${supplierId}:${number}`}, 0))`);
+/** The identity an invoice will have once checked: a hand-picked supplier wins over the printed name. */
+export async function resolveIdentity(
+  tx: Db,
+  invoice: Pick<InvoiceRow, 'supplierManual' | 'supplierId' | 'supplierNameRaw' | 'invoiceNumberNormalized'>,
+): Promise<Identity | null> {
+  const supplierId = invoice.supplierManual ? invoice.supplierId : await findSupplierId(tx, invoice.supplierNameRaw);
+  const number = invoice.invoiceNumberNormalized;
+  return supplierId !== null && number ? { supplierId, number } : null;
 }
+
+export const storedIdentity = (invoice: InvoiceRow): Identity | null =>
+  invoice.supplierId !== null && invoice.invoiceNumberNormalized
+    ? { supplierId: invoice.supplierId, number: invoice.invoiceNumberNormalized }
+    : null;
 
 async function isDuplicate(tx: Db, invoice: InvoiceRow, supplierId: number): Promise<boolean> {
   const [other] = await tx
@@ -52,23 +65,21 @@ async function isDuplicate(tx: Db, invoice: InvoiceRow, supplierId: number): Pro
   return other !== undefined;
 }
 
-async function checkOne(tx: Db, invoiceId: number): Promise<InvoiceRow> {
-  const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).for('update');
-  if (!invoice) throw new Error(`Invoice ${invoiceId} not found`);
+/** Checks one invoice whose row is already locked, and stores the result. */
+async function checkOne(tx: Db, invoice: InvoiceRow): Promise<InvoiceRow> {
+  if (FINAL.has(invoice.status)) return invoice;
+  const invoiceId = invoice.id;
   const lines = await tx
     .select().from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId)).orderBy(asc(invoiceLines.lineNo));
 
-  const supplierId = invoice.supplierId ?? (await findSupplierId(tx, invoice.supplierNameRaw));
+  const supplierId = invoice.supplierManual ? invoice.supplierId : await findSupplierId(tx, invoice.supplierNameRaw);
   let supplier: Reference['supplier'] = null;
   let duplicate = false;
   if (supplierId !== null) {
     const accounts = await tx
       .select().from(supplierBankAccounts).where(eq(supplierBankAccounts.supplierId, supplierId));
     supplier = { id: supplierId, bankAccounts: accounts.map((a) => a.accountNormalized) };
-    if (invoice.invoiceNumberNormalized) {
-      await lockIdentity(tx, supplierId, invoice.invoiceNumberNormalized);
-      duplicate = await isDuplicate(tx, invoice, supplierId);
-    }
+    if (invoice.invoiceNumberNormalized) duplicate = await isDuplicate(tx, invoice, supplierId);
   }
   const po = await loadPo(tx, invoice.poNumber);
 
@@ -99,44 +110,58 @@ async function checkOne(tx: Db, invoiceId: number): Promise<InvoiceRow> {
   const status =
     invoice.status === 'pending_approval' ? invoice.status : invoice.failureReason ? 'needs_review' : result.status;
   const checks = { blockers: result.blockers, checks: result.checks };
+  const checksHash = createHash('sha256').update(JSON.stringify({ ...checks, anomalies: result.anomalies })).digest('hex');
+  const poId = po?.id ?? null;
+  // The version guards people's edits, so it only moves when something they see has changed.
+  const changed =
+    status !== invoice.status || supplierId !== invoice.supplierId || poId !== invoice.poId || checksHash !== invoice.checksHash;
+  if (!changed) return invoice;
   const [updated] = await tx
     .update(invoices)
-    .set({
-      supplierId,
-      poId: po?.id ?? null,
-      status,
-      checks,
-      checksHash: createHash('sha256').update(JSON.stringify({ ...checks, anomalies: result.anomalies })).digest('hex'),
-      version: invoice.version + 1,
-      updatedAt: new Date(),
-    })
+    .set({ supplierId, poId, status, checks, checksHash, version: invoice.version + 1, updatedAt: new Date() })
     .where(eq(invoices.id, invoiceId))
     .returning();
   return updated!;
 }
 
 /**
- * Runs the checks and stores the result, then re-checks later invoices with the same number,
- * so that the later upload is the one flagged whatever order extraction finished in.
- * Must be called inside a transaction.
+ * Runs the checks and stores the result, then re-checks every other open invoice with the
+ * same identity, now or before the change, so that duplicate flags follow the data.
+ * Must be called inside a transaction. A caller that changes identity fields takes
+ * `lockInvoices` first and passes the identity the invoice had.
  */
-export async function verifyAndStore(tx: Db, invoiceId: number): Promise<'ready' | 'needs_review'> {
-  const invoice = await checkOne(tx, invoiceId);
-
-  if (invoice.supplierId !== null && invoice.invoiceNumberNormalized) {
-    const later = await tx
-      .select({ id: invoices.id })
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.supplierId, invoice.supplierId),
-          eq(invoices.invoiceNumberNormalized, invoice.invoiceNumberNormalized),
-          gt(invoices.id, invoice.id),
-          inArray(invoices.status, ['ready', 'needs_review', 'pending_approval']),
-        ),
-      )
-      .orderBy(asc(invoices.id));
-    for (const { id } of later) await checkOne(tx, id);
+export async function verifyAndStore(
+  tx: Db,
+  invoiceId: number,
+  options: { previous?: Identity | null } = {},
+): Promise<InvoiceRow['status']> {
+  const [seen] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId));
+  if (!seen) throw new Error(`Invoice ${invoiceId} not found`);
+  const po = await loadPo(tx, seen.poNumber);
+  const rows = await lockInvoices(tx, {
+    invoiceId,
+    identities: [await resolveIdentity(tx, seen), storedIdentity(seen), options.previous ?? null],
+    poIds: [po?.id, seen.poId],
+  });
+  const target = rows.find((row) => row.id === invoiceId)!;
+  if (
+    target.supplierNameRaw !== seen.supplierNameRaw ||
+    target.invoiceNumberNormalized !== seen.invoiceNumberNormalized ||
+    target.supplierId !== seen.supplierId
+  ) {
+    throw new ConflictError(`Invoice ${invoiceId} changed while being locked`);
   }
-  return invoice.status as 'ready' | 'needs_review';
+
+  const checked = await checkOne(tx, target);
+  for (const other of rows) {
+    if (other.id === invoiceId) continue;
+    const after = await checkOne(tx, other);
+    if (after.status !== other.status) {
+      await writeAudit(tx, {
+        invoiceId: other.id, actorId: null, action: 'rechecked',
+        before: { status: other.status }, after: { status: after.status },
+      });
+    }
+  }
+  return checked.status;
 }

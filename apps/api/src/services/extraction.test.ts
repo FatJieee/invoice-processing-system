@@ -6,7 +6,7 @@ import { createTestDb, type TestDb } from '@ips/db/testing';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { makePdf } from '../../test/fixtures.js';
-import { loadInvoice } from '../../test/invoice-data.js';
+import { auditOf, loadInvoice } from '../../test/invoice-data.js';
 import type { CallResult } from '../llm/extractor.js';
 import { localStorage, type FileStorage } from '../storage/local.js';
 import { startWorker } from '../worker.js';
@@ -235,4 +235,24 @@ test('a failed model call is logged with its status, without the invoice text', 
   const invoice = await extract([failure(false)], [['SECRET-ACCOUNT 5123']]);
   expect(log.mock.calls.flat().join(' ')).toBe(`Invoice ${invoice.id}: model call failed: HTTP 503`);
   log.mockRestore();
+});
+
+test('extraction results are written to the audit log as the system', async () => {
+  const good = await extract([content()]);
+  expect(await auditOf(t.db, good.id)).toMatchObject([
+    { action: 'extracted', actorId: null, after: { status: 'ready', failureReason: null } },
+  ]);
+  calls = 0;
+  const bad = await extract([failure(false)]);
+  expect(await auditOf(t.db, bad.id)).toMatchObject([
+    { action: 'extraction_failed', actorId: null, after: { status: 'needs_review', failureReason: 'llm_rejected' } },
+  ]);
+});
+
+test('an interrupted extraction is written to the audit log', async () => {
+  const id = await uploadPdf();
+  await claimNext(t.db, NOW);
+  await claimNext(t.db, new Date(NOW.getTime() + 6 * 60_000));
+  await claimNext(t.db, new Date(NOW.getTime() + 12 * 60_000));
+  expect(await auditOf(t.db, id)).toMatchObject([{ action: 'extraction_failed', after: { failureReason: 'interrupted' } }]);
 });
