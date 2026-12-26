@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizePoNumber, normalizeSupplierName, verify, type InvoiceData, type Reference } from '@ips/core';
+import { normalizePoNumber, normalizeSupplierName, verify, type Blocker, type InvoiceData, type Reference } from '@ips/core';
 import {
   invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
   supplierAliases, supplierBankAccounts, suppliers, type Db,
@@ -63,6 +63,12 @@ async function isDuplicate(tx: Db, invoice: InvoiceRow, supplierId: number): Pro
     )
     .limit(1);
   return other !== undefined;
+}
+
+/** Why an invoice cannot be submitted: from the checks, and whether anyone has looked at a failed extraction. */
+export function blockersOf(invoice: Pick<InvoiceRow, 'checks' | 'failureReason'>): Blocker[] {
+  const stored = (invoice.checks as { blockers: Blocker[] } | null)?.blockers ?? [];
+  return invoice.failureReason ? [...stored, 'NOT_REVIEWED'] : stored;
 }
 
 /** Checks one invoice whose row is already locked, and stores the result. */

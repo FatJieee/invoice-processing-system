@@ -1,14 +1,30 @@
 import { invoices } from '@ips/db';
 import { displayNo, editSchema } from '@ips/shared';
 import { eq } from 'drizzle-orm';
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
+import { z } from 'zod';
 import type { AppDeps } from '../app.js';
+import { requireRole } from '../auth/middleware.js';
 import { MAX_PDF_BYTES } from '../pdf/inspect.js';
 import { editInvoice } from '../services/edit.js';
 import { ingest } from '../services/ingest.js';
+import { approve } from '../services/approve.js';
+import { reject, submit, withdraw } from '../services/workflow.js';
 import { getHistory, getInvoice, listFilters, listInvoices } from '../services/read-invoices.js';
 import { parseId } from './params.js';
+
+const versioned = z.object({ version: z.number().int().positive() });
+const rejection = versioned.extend({ reason: z.string().max(1000) });
+const approval = versioned.extend({ checksHash: z.string().max(100), reason: z.string().max(1000).optional() });
+
+/** The body in the expected shape, or null after answering 400. */
+function body<T>(schema: z.ZodType<T>, request: Request, response: Response): T | null {
+  const parsed = schema.safeParse(request.body);
+  if (parsed.success) return parsed.data;
+  response.status(400).json({ code: 'bad_request' });
+  return null;
+}
 
 export function invoiceRoutes(deps: AppDeps): Router {
   const router = Router();
@@ -64,6 +80,34 @@ export function invoiceRoutes(deps: AppDeps): Router {
     }
     await editInvoice(deps.db, id, body.data, request.user!.id);
     response.json(await getInvoice(deps.db, id));
+  });
+
+  for (const [name, action] of [['submit', submit], ['withdraw', withdraw]] as const) {
+    router.post(`/:id/${name}`, async (request, response) => {
+      const id = parseId(request, response);
+      const input = id === null ? null : body(versioned, request, response);
+      if (id === null || !input) return;
+      await action(deps.db, id, input.version, request.user!);
+      response.json(await getInvoice(deps.db, id));
+    });
+  }
+
+  router.post('/:id/reject', requireRole('manager'), async (request, response) => {
+    const id = parseId(request, response);
+    const input = id === null ? null : body(rejection, request, response);
+    if (id === null || !input) return;
+    await reject(deps.db, id, input.version, input.reason, request.user!);
+    response.json(await getInvoice(deps.db, id));
+  });
+
+  router.post('/:id/approve', requireRole('manager'), async (request, response) => {
+    const id = parseId(request, response);
+    const input = id === null ? null : body(approval, request, response);
+    if (id === null || !input) return;
+    const { changed } = await approve(deps.db, id, input, request.user!);
+    const invoice = await getInvoice(deps.db, id);
+    if (changed) response.status(409).json({ code: 'result_changed', invoice });
+    else response.json(invoice);
   });
 
   router.get('/:id/history', async (request, response) => {

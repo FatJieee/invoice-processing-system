@@ -200,3 +200,19 @@ test('PATCH saves an edit and answers with the new detail; a stale one conflicts
   expect([unreadable.status, unreadable.body]).toEqual([400, { code: 'invalid_field', field: 'totalAmount' }]);
   expect((await agent.patch(`/api/invoices/${id}`).send({ version: 1 })).status).toBe(400);
 });
+
+test('a clerk submits over HTTP and cannot approve or reject; a manager approves', async () => {
+  const id = await insertExtracted(t.db);
+  await t.db.transaction((tx) => verifyAndStore(tx, id));
+  const manager = await signIn(app, 'manager1');
+  const { version } = (await agent.get(`/api/invoices/${id}`)).body;
+
+  const sent = await agent.post(`/api/invoices/${id}/submit`).send({ version });
+  expect(sent.body.status).toBe('pending_approval');
+  const seen = { version: sent.body.version, checksHash: sent.body.checksHash };
+  expect((await agent.post(`/api/invoices/${id}/approve`).send(seen)).status).toBe(403);
+  expect((await agent.post(`/api/invoices/${id}/reject`).send({ ...seen, reason: 'x' })).status).toBe(403);
+  const stale = await manager.post(`/api/invoices/${id}/approve`).send({ ...seen, checksHash: 'old' });
+  expect([stale.status, stale.body.code, stale.body.invoice.status]).toEqual([409, 'result_changed', 'pending_approval']);
+  expect((await manager.post(`/api/invoices/${id}/approve`).send(seen)).body.status).toBe('approved');
+});

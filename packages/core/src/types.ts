@@ -71,7 +71,9 @@ export type Blocker =
   | 'NO_LINES'
   | 'INCOMPLETE_LINE'
   | 'UNSUPPORTED_CURRENCY'
-  | 'NON_POSITIVE_VALUE';
+  | 'NON_POSITIVE_VALUE'
+  /** Extraction failed and nobody has saved the invoice since. */
+  | 'NOT_REVIEWED';
 
 export type CheckName =
   | 'total'

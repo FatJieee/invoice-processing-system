@@ -1,4 +1,4 @@
-import type { Anomaly, Blocker, CheckName, CheckResult } from '@ips/core';
+import type { Anomaly, CheckName, CheckResult } from '@ips/core';
 import {
   auditLogs, invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders, suppliers, users,
   INVOICE_STATUSES, type Db,
@@ -10,11 +10,12 @@ import {
 } from '@ips/shared';
 import { and, asc, count, desc, eq, exists, gte, ilike, inArray, isNotNull, lte, notExists } from 'drizzle-orm';
 import { z } from 'zod';
+import { blockersOf } from './verify-invoice.js';
 
 const PAGE_SIZE = 20;
 
 type Row = typeof invoices.$inferSelect;
-type StoredChecks = { blockers: Blocker[]; checks: Record<CheckName, CheckResult> };
+type StoredChecks = { checks: Record<CheckName, CheckResult> };
 
 const summary = (row: Row, anomalyCount: number): InvoiceSummary => ({
   id: row.id,
@@ -150,7 +151,7 @@ export async function getInvoice(db: Db, id: number): Promise<InvoiceDetail | nu
       diffValue: a.diffValue,
       diffUnit: a.diffUnit,
     })),
-    blockers: stored?.blockers ?? [],
+    blockers: blockersOf(row),
     checks: stored?.checks ?? null,
     failureReason: row.failureReason,
     version: row.version,

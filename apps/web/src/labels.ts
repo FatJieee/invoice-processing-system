@@ -31,6 +31,7 @@ export const BLOCKER: Record<string, string> = {
   INCOMPLETE_LINE: 'A line is missing quantity, price or amount',
   UNSUPPORTED_CURRENCY: 'The currency is not MYR',
   NON_POSITIVE_VALUE: 'Zero or negative values are not supported',
+  NOT_REVIEWED: 'Extraction failed: check the fields and save first',
 };
 
 export const FAILURE: Record<string, string> = {
