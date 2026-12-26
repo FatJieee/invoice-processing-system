@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { invoices } from '@ips/db';
+import { auditLogs, invoices } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
 import type { Express } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { makePdf } from '../../test/fixtures.js';
 import { insertExtracted } from '../../test/invoice-data.js';
 import { createUsers, signIn } from '../../test/session.js';
 import { createApp } from '../app.js';
@@ -14,15 +15,20 @@ import { localStorage } from '../storage/local.js';
 
 let t: TestDb;
 let app: Express;
+let dir: string;
 let agent: Awaited<ReturnType<typeof signIn>>;
 
 beforeEach(async () => {
   t = await createTestDb();
   await createUsers(t.db);
-  app = createApp({ db: t.db, storage: localStorage('unused'), onUploaded: () => {} });
+  dir = mkdtempSync(path.join(tmpdir(), 'ips-read-'));
+  app = createApp({ db: t.db, storage: localStorage(dir), onUploaded: () => {} });
   agent = await signIn(app, 'processor');
 });
-afterEach(() => t.close());
+afterEach(async () => {
+  await t.close();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 test('lists newest first, twenty to a page, with the anomaly count', async () => {
   const ids: number[] = [];
@@ -68,7 +74,7 @@ test('returns the extracted fields, lines, anomalies and check results', async (
 test('does not expose internal columns', async () => {
   const id = await insertExtracted(t.db);
   const { body } = await agent.get(`/api/invoices/${id}`);
-  for (const key of ['fileKey', 'fileSha256', 'attemptToken', 'leaseUntil', 'sourceKey', 'checksHash']) {
+  for (const key of ['fileKey', 'fileSha256', 'attemptToken', 'leaseUntil', 'sourceKey']) {
     expect(body).not.toHaveProperty(key);
   }
 });
@@ -96,4 +102,86 @@ test('serves the built web page, and still answers unknown API paths with 404', 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const ids = (response: { body: { items: { id: number }[] } }) => response.body.items.map((item) => item.id);
+
+/** One clean ready invoice, and one with anomalies, another date and another number. */
+async function twoInvoices() {
+  const clean = await insertExtracted(t.db);
+  const wrong = await insertExtracted(t.db, {
+    invoiceNumber: 'ZX-9%', invoiceNumberNormalized: 'zx-9%', invoiceDate: '2026-06-01', totalSen: 1,
+  });
+  for (const id of [clean, wrong]) await t.db.transaction((tx) => verifyAndStore(tx, id));
+  return { clean, wrong };
+}
+
+test('filters by status, anomalies, date and supplier, alone or together', async () => {
+  const { clean, wrong } = await twoInvoices();
+  const supplierId = (await agent.get(`/api/invoices/${clean}`)).body.supplierId;
+  const list = async (query: string) => ids(await agent.get(`/api/invoices?${query}`));
+
+  expect(await list('status=ready')).toEqual([clean]);
+  expect(await list('anomalies=yes')).toEqual([wrong]);
+  expect(await list('anomalies=no')).toEqual([clean]);
+  expect(await list('dateFrom=2026-05-01')).toEqual([wrong]);
+  expect(await list('dateTo=2026-05-01')).toEqual([clean]);
+  expect(await list(`supplierId=${supplierId}`)).toEqual([wrong, clean]);
+  expect(await list(`supplierId=${supplierId}&status=needs_review`)).toEqual([wrong]);
+  expect(await list('status=&q=')).toEqual([wrong, clean]);
+});
+
+test('searches the invoice number as plain text', async () => {
+  const { clean, wrong } = await twoInvoices();
+  const search = async (q: string) => ids(await agent.get(`/api/invoices?q=${encodeURIComponent(q)}`));
+  expect(await search('inv-10')).toEqual([clean]);
+  expect(await search('%')).toEqual([wrong]);
+  expect(await search('_')).toEqual([]);
+});
+
+test.each(['status=paid', 'dateFrom=2026-13-01', 'supplierId=abc', 'anomalies=maybe'])(
+  'refuses the filter %s',
+  async (query) => {
+    expect((await agent.get(`/api/invoices?${query}`)).status).toBe(400);
+  },
+);
+
+test('serves the stored PDF to a signed-in user only, without caching', async () => {
+  const bytes = await makePdf([['Invoice']]);
+  const upload = await agent.post('/api/invoices').attach('file', Buffer.from(bytes), 'a.pdf');
+  const response = await agent.get(`/api/invoices/${upload.body.id}/file`).responseType('blob');
+
+  expect(response.headers).toMatchObject({
+    'content-type': 'application/pdf', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
+  });
+  expect(new Uint8Array(response.body as Buffer)).toEqual(bytes);
+  expect((await request(app).get(`/api/invoices/${upload.body.id}/file`)).status).toBe(401);
+});
+
+test('a missing stored file is not found', async () => {
+  const id = await insertExtracted(t.db, { fileKey: 'pdf/gone.pdf' });
+  expect((await agent.get(`/api/invoices/${id}/file`)).status).toBe(404);
+});
+
+test('history is oldest first and names who did it', async () => {
+  const upload = await agent.post('/api/invoices').attach('file', Buffer.from(await makePdf([['a']])), 'a.pdf');
+  await t.db.insert(auditLogs).values({ invoiceId: upload.body.id, action: 'extracted' });
+  const { body } = await agent.get(`/api/invoices/${upload.body.id}/history`);
+  expect(body.map((e: { action: string; actorName: string }) => [e.action, e.actorName])).toEqual([
+    ['upload', 'Processor'],
+    ['extracted', 'System'],
+  ]);
+});
+
+test('lists suppliers, and the lines of a purchase order', async () => {
+  const suppliers = (await agent.get('/api/suppliers')).body;
+  expect(suppliers).toHaveLength(3);
+  const id = await insertExtracted(t.db);
+  await t.db.transaction((tx) => verifyAndStore(tx, id));
+  const { body } = await agent.get(`/api/invoices/${id}`);
+  expect(body).toMatchObject({ version: 2, supplierManual: false, involvedUserIds: [], submittedBy: null });
+  expect(body.checksHash).toMatch(/^[0-9a-f]{64}$/);
+  const po = (await agent.get(`/api/purchase-orders/${body.poId}`)).body;
+  expect(po.poNumber).toBe('PO-2026-0001');
+  expect(po.lines.map((line: { id: number }) => line.id)).toEqual(body.lines.map((line: { poLineId: number }) => line.poLineId));
 });

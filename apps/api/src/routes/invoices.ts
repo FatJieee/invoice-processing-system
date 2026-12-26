@@ -1,10 +1,13 @@
+import { invoices } from '@ips/db';
 import { displayNo } from '@ips/shared';
+import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import multer from 'multer';
 import type { AppDeps } from '../app.js';
 import { MAX_PDF_BYTES } from '../pdf/inspect.js';
 import { ingest } from '../services/ingest.js';
-import { getInvoice, listInvoices } from '../services/read-invoices.js';
+import { getHistory, getInvoice, listFilters, listInvoices } from '../services/read-invoices.js';
+import { parseId } from './params.js';
 
 export function invoiceRoutes(deps: AppDeps): Router {
   const router = Router();
@@ -30,22 +33,44 @@ export function invoiceRoutes(deps: AppDeps): Router {
   });
 
   router.get('/', async (request, response) => {
-    const page = Number(request.query.page);
-    response.json(await listInvoices(deps.db, Number.isSafeInteger(page) && page > 0 ? page : 1));
-  });
-
-  router.get('/:id', async (request, response) => {
-    const id = Number(request.params.id);
-    if (!/^\d+$/.test(request.params.id) || !Number.isSafeInteger(id) || id < 1) {
+    const filters = listFilters.safeParse(request.query);
+    if (!filters.success) {
       response.status(400).json({ code: 'bad_request' });
       return;
     }
+    const page = Number(request.query.page);
+    response.json(await listInvoices(deps.db, Number.isSafeInteger(page) && page > 0 ? page : 1, filters.data));
+  });
+
+  router.get('/:id', async (request, response) => {
+    const id = parseId(request, response);
+    if (id === null) return;
     const invoice = await getInvoice(deps.db, id);
     if (!invoice) {
       response.status(404).json({ code: 'not_found' });
       return;
     }
     response.json(invoice);
+  });
+
+  router.get('/:id/history', async (request, response) => {
+    const id = parseId(request, response);
+    if (id === null) return;
+    response.json(await getHistory(deps.db, id));
+  });
+
+  router.get('/:id/file', async (request, response) => {
+    const id = parseId(request, response);
+    if (id === null) return;
+    const [row] = await deps.db.select({ fileKey: invoices.fileKey }).from(invoices).where(eq(invoices.id, id));
+    const bytes = row ? await deps.storage.get(row.fileKey).catch(() => null) : null;
+    if (!bytes) {
+      response.status(404).json({ code: 'not_found' });
+      return;
+    }
+    response
+      .set({ 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' })
+      .send(Buffer.from(bytes));
   });
 
   return router;

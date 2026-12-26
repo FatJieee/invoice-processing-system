@@ -23,9 +23,38 @@ export type InvoiceDetail = InvoiceSummary & {
   dueDate: string | null;
   taxSen: number | null;
   bankAccounts: string[];
-  lines: Omit<InvoiceLine, 'poLineId'>[];
+  lines: InvoiceLine[];
   anomalies: Anomaly[];
   blockers: Blocker[];
   checks: Record<CheckName, CheckResult> | null;
   failureReason: string | null;
+  /** Sent back with a change, so that nobody overwrites or approves what they did not see. */
+  version: number;
+  checksHash: string | null;
+  supplierId: number | null;
+  supplierManual: boolean;
+  poId: number | null;
+  submittedBy: number | null;
+  decidedBy: number | null;
+  decisionReason: string | null;
+  /** Users who uploaded, edited or submitted it; none of them may approve it. */
+  involvedUserIds: number[];
+};
+
+export type HistoryEntry = {
+  id: number;
+  action: string;
+  actorName: string;
+  reason: string | null;
+  before: unknown;
+  after: unknown;
+  createdAt: string;
+};
+
+export type SupplierOption = { id: number; name: string };
+
+export type PurchaseOrderDetail = {
+  id: number;
+  poNumber: string;
+  lines: { id: number; lineNo: number; itemCode: string; description: string }[];
 };

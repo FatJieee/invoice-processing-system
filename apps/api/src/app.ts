@@ -4,6 +4,7 @@ import multer from 'multer';
 import { checkOrigin, requireSession } from './auth/middleware.js';
 import { authRoutes } from './routes/auth.js';
 import { invoiceRoutes } from './routes/invoices.js';
+import { referenceRoutes } from './routes/reference.js';
 import type { FileStorage } from './storage/local.js';
 
 export type AppDeps = {
@@ -46,6 +47,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/auth', authRoutes(deps, now));
   app.use('/api', requireSession(deps.db, now));
   app.use('/api/invoices', invoiceRoutes(deps));
+  app.use('/api', referenceRoutes(deps.db));
   if (deps.webDir) app.use(express.static(deps.webDir));
   app.use(onError);
   return app;
