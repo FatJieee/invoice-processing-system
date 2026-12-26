@@ -140,6 +140,7 @@ export async function getInvoice(db: Db, id: number): Promise<InvoiceDetail | nu
       unitPriceSen: line.unitPriceSen,
       lineTotalSen: line.lineTotalSen,
       poLineId: line.poLineId,
+      poLineManual: line.poLineManual === 1,
     })),
     anomalies: anomalies.map((a) => ({
       code: a.code as Anomaly['code'],

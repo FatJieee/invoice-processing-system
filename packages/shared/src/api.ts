@@ -23,7 +23,7 @@ export type InvoiceDetail = InvoiceSummary & {
   dueDate: string | null;
   taxSen: number | null;
   bankAccounts: string[];
-  lines: InvoiceLine[];
+  lines: (InvoiceLine & { /** True when a person picked `poLineId`. */ poLineManual: boolean })[];
   anomalies: Anomaly[];
   blockers: Blocker[];
   checks: Record<CheckName, CheckResult> | null;

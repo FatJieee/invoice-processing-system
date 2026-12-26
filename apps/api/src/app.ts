@@ -5,6 +5,8 @@ import { checkOrigin, requireSession } from './auth/middleware.js';
 import { authRoutes } from './routes/auth.js';
 import { invoiceRoutes } from './routes/invoices.js';
 import { referenceRoutes } from './routes/reference.js';
+import { ActionError } from './services/errors.js';
+import { ConflictError } from './services/locks.js';
 import type { FileStorage } from './storage/local.js';
 
 export type AppDeps = {
@@ -27,6 +29,14 @@ const onError: ErrorRequestHandler = (error, _request, response, next) => {
   if (error instanceof multer.MulterError) {
     const tooLarge = error.code === 'LIMIT_FILE_SIZE';
     response.status(tooLarge ? 413 : 400).json({ code: tooLarge ? 'too_large' : 'bad_request' });
+    return;
+  }
+  if (error instanceof ActionError) {
+    response.status(error.status).json({ code: error.code, ...error.extra });
+    return;
+  }
+  if (error instanceof ConflictError) {
+    response.status(409).json({ code: 'version_conflict' });
     return;
   }
   // The JSON body parser reports a bad or oversized body this way.

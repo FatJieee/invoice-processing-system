@@ -1,10 +1,11 @@
 import { invoices } from '@ips/db';
-import { displayNo } from '@ips/shared';
+import { displayNo, editSchema } from '@ips/shared';
 import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import multer from 'multer';
 import type { AppDeps } from '../app.js';
 import { MAX_PDF_BYTES } from '../pdf/inspect.js';
+import { editInvoice } from '../services/edit.js';
 import { ingest } from '../services/ingest.js';
 import { getHistory, getInvoice, listFilters, listInvoices } from '../services/read-invoices.js';
 import { parseId } from './params.js';
@@ -51,6 +52,18 @@ export function invoiceRoutes(deps: AppDeps): Router {
       return;
     }
     response.json(invoice);
+  });
+
+  router.patch('/:id', async (request, response) => {
+    const id = parseId(request, response);
+    if (id === null) return;
+    const body = editSchema.safeParse(request.body);
+    if (!body.success) {
+      response.status(400).json({ code: 'bad_request' });
+      return;
+    }
+    await editInvoice(deps.db, id, body.data, request.user!.id);
+    response.json(await getInvoice(deps.db, id));
   });
 
   router.get('/:id/history', async (request, response) => {

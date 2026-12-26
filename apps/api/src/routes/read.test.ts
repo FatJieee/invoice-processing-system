@@ -7,6 +7,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { makePdf } from '../../test/fixtures.js';
+import { editForm } from '../../test/edit-form.js';
 import { insertExtracted } from '../../test/invoice-data.js';
 import { createUsers, signIn } from '../../test/session.js';
 import { createApp } from '../app.js';
@@ -184,4 +185,18 @@ test('lists suppliers, and the lines of a purchase order', async () => {
   const po = (await agent.get(`/api/purchase-orders/${body.poId}`)).body;
   expect(po.poNumber).toBe('PO-2026-0001');
   expect(po.lines.map((line: { id: number }) => line.id)).toEqual(body.lines.map((line: { poLineId: number }) => line.poLineId));
+});
+
+test('PATCH saves an edit and answers with the new detail; a stale one conflicts', async () => {
+  const id = await insertExtracted(t.db);
+  await t.db.transaction((tx) => verifyAndStore(tx, id));
+  const form = { ...(await editForm(t.db, id)), totalAmount: '1.00' };
+
+  const saved = await agent.patch(`/api/invoices/${id}`).send(form);
+  expect(saved.body).toMatchObject({ totalSen: 100, status: 'needs_review' });
+  const stale = await agent.patch(`/api/invoices/${id}`).send(form);
+  expect([stale.status, stale.body]).toEqual([409, { code: 'version_conflict' }]);
+  const unreadable = await agent.patch(`/api/invoices/${id}`).send({ ...form, totalAmount: 'x' });
+  expect([unreadable.status, unreadable.body]).toEqual([400, { code: 'invalid_field', field: 'totalAmount' }]);
+  expect((await agent.patch(`/api/invoices/${id}`).send({ version: 1 })).status).toBe(400);
 });
