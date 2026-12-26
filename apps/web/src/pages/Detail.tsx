@@ -1,4 +1,4 @@
-import type { InvoiceDetail } from '@ips/shared';
+import type { InvoiceDetail, SessionUser } from '@ips/shared';
 import { inProgress, useResource } from '../api.js';
 import { formatDate, formatMoney, formatQty, formatValue } from '../format.js';
 import { ANOMALY, BLOCKER, FAILURE, notChecked, STATUS } from '../labels.js';
@@ -6,7 +6,7 @@ import { ANOMALY, BLOCKER, FAILURE, notChecked, STATUS } from '../labels.js';
 const busy = (invoice: InvoiceDetail) => inProgress(invoice.status);
 
 // Every value below comes from an untrusted document and is rendered as plain text.
-export function Detail({ id }: { id: string }) {
+export function Detail({ id }: { id: string; user: SessionUser }) {
   const { data: invoice, error } = useResource<InvoiceDetail>(`/api/invoices/${id}`, busy);
   if (!invoice) return <p>{error ?? 'Loading…'}</p>;
 

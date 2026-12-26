@@ -51,6 +51,8 @@ export type HistoryEntry = {
   createdAt: string;
 };
 
+export type SessionUser = { id: number; name: string; role: 'processor' | 'manager' };
+
 export type SupplierOption = { id: number; name: string };
 
 export type PurchaseOrderDetail = {

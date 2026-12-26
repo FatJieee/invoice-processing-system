@@ -1,16 +1,27 @@
-import type { InvoiceList } from '@ips/shared';
+import type { InvoiceList, SupplierOption } from '@ips/shared';
 import { useState } from 'react';
-import { inProgress, useResource } from '../api.js';
+import { inProgress, listQuery, NO_FILTERS, send, useResource, type Filters } from '../api.js';
 import { formatMoney } from '../format.js';
 import { REJECT, STATUS } from '../labels.js';
 
 const busy = (list: InvoiceList) => list.items.some((item) => inProgress(item.status));
+const never = () => false;
 
 export function List() {
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState('');
   const [uploading, setUploading] = useState(false);
-  const { data, error, reload } = useResource<InvoiceList>(`/api/invoices?page=${page}`, busy);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const { data, error, reload } = useResource<InvoiceList>(`/api/invoices?${listQuery(filters, page)}`, busy);
+  const suppliers = useResource<SupplierOption[]>('/api/suppliers', never).data ?? [];
+  const filtered = Object.values(filters).some((value) => value !== '');
+  const filter = (name: keyof Filters) => ({
+    value: filters[name],
+    onChange: (event: { target: { value: string } }) => {
+      setFilters({ ...filters, [name]: event.target.value });
+      setPage(1);
+    },
+  });
 
   async function upload(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -19,18 +30,13 @@ export function List() {
     setMessage('');
     const body = new FormData();
     body.append('file', file);
-    try {
-      const response = await fetch('/api/invoices', { method: 'POST', body });
-      const result = (await response.json()) as { code?: string; displayNo?: string };
-      setMessage(response.ok ? `Uploaded as ${result.displayNo}.` : (REJECT[result.code ?? ''] ?? 'Upload failed.'));
-      setPage(1);
-      reload();
-    } catch {
-      setMessage('Upload failed. Is the server running?');
-    } finally {
-      input.value = '';
-      setUploading(false);
-    }
+    const result = await send<{ displayNo: string }>('POST', '/api/invoices', body);
+    if (result.ok) setMessage(`Uploaded as ${result.data.displayNo}.`);
+    else setMessage(result.code === 'unreachable' ? 'Upload failed. Is the server running?' : (REJECT[result.code] ?? 'Upload failed.'));
+    input.value = '';
+    setUploading(false);
+    setPage(1);
+    reload();
   }
 
   return (
@@ -41,8 +47,33 @@ export function List() {
         <input type="file" accept="application/pdf" disabled={uploading} onChange={(e) => void upload(e.target)} />
       </label>
       <p role="status">{uploading ? 'Uploading…' : message}</p>
+      <div className="filters">
+        <label>Status
+          <select {...filter('status')}>
+            <option value="">All</option>
+            {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label>Supplier
+          <select {...filter('supplierId')}>
+            <option value="">All</option>
+            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+          </select>
+        </label>
+        <label>Invoice date from <input type="date" {...filter('dateFrom')} /></label>
+        <label>to <input type="date" {...filter('dateTo')} /></label>
+        <label>Anomalies
+          <select {...filter('anomalies')}>
+            <option value="">All</option>
+            <option value="yes">With anomalies</option>
+            <option value="no">Without</option>
+          </select>
+        </label>
+        <label>Invoice number <input type="search" {...filter('q')} /></label>
+        {filtered && <button onClick={() => { setFilters(NO_FILTERS); setPage(1); }}>Clear</button>}
+      </div>
       {error && <p className="error">{error}</p>}
-      {data && data.total === 0 && <p>No invoices yet.</p>}
+      {data && data.total === 0 && <p>{filtered ? 'No invoices match.' : 'No invoices yet.'}</p>}
       {data && data.total > 0 && (
         <table>
           <thead>
