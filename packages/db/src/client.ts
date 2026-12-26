@@ -31,5 +31,23 @@ export async function createDb(url: string): Promise<Connection> {
   }
   const pool = new pg.Pool({ connectionString: url });
   const db = drizzleNode(pool, { schema });
-  return { db, migrate: () => migrateNode(db, { migrationsFolder }), close: () => pool.end() };
+  return { db, migrate: () => migrateNode(db, { migrationsFolder }), close: closer(pool) };
+}
+
+/**
+ * `pool.end()` returns while the connections are still closing, and anything done to the
+ * database then, such as dropping it, cuts them off with an error nobody can catch.
+ */
+function closer(pool: pg.Pool): () => Promise<void> {
+  const open = new Set<Promise<void>>();
+  pool.on('connect', (client) => {
+    const closed: Promise<void> = new Promise<void>((resolve) => client.once('end', () => resolve())).then(
+      () => void open.delete(closed),
+    );
+    open.add(closed);
+  });
+  return async () => {
+    await pool.end();
+    await Promise.all(open);
+  };
 }
