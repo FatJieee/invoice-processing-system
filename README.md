@@ -2,8 +2,8 @@
 
 AI reads supplier invoices, code checks them, a person approves them.
 
-Current state: upload, extraction and verification. There is **no login yet**, so the server listens on
-`127.0.0.1` only and must not be exposed to a network.
+Current state: upload, extraction, verification, sign-in, correction and manager approval. It is not
+deployed yet: the server listens on `127.0.0.1` only and must not be exposed to a network.
 
 ## Setup
 
@@ -17,7 +17,8 @@ pnpm install
 Copy-Item .env.example .env
 ```
 
-Put your DeepSeek API key in `.env` as `LLM_API_KEY`. Then:
+In `.env`, put your DeepSeek API key in `LLM_API_KEY`, and choose a password of at least 10
+characters for each of the three `SEED_..._PASSWORD` values. Then:
 
 ```powershell
 pnpm db:migrate
@@ -31,10 +32,19 @@ pnpm seed
 pnpm dev
 ```
 
-Open the address Vite prints (usually http://127.0.0.1:5173).
+Open the address Vite prints (usually http://127.0.0.1:5173) and sign in:
+
+| Email | Role | Password |
+|---|---|---|
+| `processor@example.test` | Uploads, corrects, submits | `SEED_PROCESSOR_PASSWORD` |
+| `manager1@example.test` | Also approves and rejects | `SEED_MANAGER1_PASSWORD` |
+| `manager2@example.test` | Also approves and rejects | `SEED_MANAGER2_PASSWORD` |
+
+A manager cannot approve an invoice they uploaded, edited or submitted, which is why there are two.
+`pnpm seed` creates only the users whose password is set; running it again with a new value changes that password.
 
 The local database (PGlite) can be open in one process at a time: stop `pnpm dev` before running
-`db:migrate` or `seed` again.
+`db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` first.
 
 ## Sample invoices
 
