@@ -5,7 +5,7 @@ import { formatDate, formatMoney, formatQty, formatValue } from '../format.js';
 import { ANOMALY, BLOCKER, FAILURE, notChecked, REFUSED, STATUS } from '../labels.js';
 import { Actions } from '../review/Actions.js';
 import { EditForm } from '../review/EditForm.js';
-import { allowedActions, toForm } from '../review/form.js';
+import { allowedActions, canSave, supplierLabel, toForm } from '../review/form.js';
 import { History } from '../review/History.js';
 import { PdfViewer } from '../review/PdfViewer.js';
 
@@ -26,7 +26,7 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
   const money = (sen: number | null) => formatMoney(sen, invoice.currency);
   const skipped = notChecked(invoice.checks);
   const fields: [string, string][] = [
-    ['Supplier', invoice.supplierName ?? '—'],
+    ['Supplier', supplierLabel(invoice, suppliers)],
     ['Invoice number', invoice.invoiceNumber ?? '—'],
     ['PO number', invoice.poNumber ?? '—'],
     ['Invoice date', formatDate(invoice.invoiceDate)],
@@ -109,7 +109,7 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
           <h2>Fields</h2>
           <EditForm value={value} onChange={setDraft} invalid={refusal?.field ?? null} suppliers={suppliers} poLines={poLines} />
           <p className="save">
-            <button disabled={sending || !draft}>Save and check again</button>
+            <button disabled={sending || !canSave(invoice, draft !== null)}>Save and check again</button>
             {draft && <button type="button" onClick={discard}>Discard changes</button>}
           </p>
         </form>
@@ -127,7 +127,7 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
                 <h2>Lines</h2>
                 <table>
                   <thead>
-                    <tr><th>#</th><th>Code</th><th>Description</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">Amount</th></tr>
+                    <tr><th>#</th><th>Code</th><th>Description</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">Amount</th><th>PO line</th></tr>
                   </thead>
                   <tbody>
                     {invoice.lines.map((line) => (
@@ -138,6 +138,10 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
                         <td className="num">{formatQty(line.quantityMilli)}</td>
                         <td className="num">{money(line.unitPriceSen)}</td>
                         <td className="num">{money(line.lineTotalSen)}</td>
+                      <td>
+                        {poLines.find((poLine) => poLine.id === line.poLineId)?.lineNo ?? '—'}
+                        {line.poLineManual && ' (by hand)'}
+                      </td>
                       </tr>
                     ))}
                   </tbody>
@@ -155,7 +159,7 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
       )}
       {invoice.decisionReason && <p>Decision reason: {invoice.decisionReason}</p>}
       <Actions invoice={invoice} user={user} unsaved={draft !== null} busy={sending} act={(name, body) => void write('POST', `/${name}`, body)} />
-      <History id={id} version={invoice.version} />
+      <History id={id} version={invoice.version} suppliers={suppliers} />
       </div>
       </div>
     </>

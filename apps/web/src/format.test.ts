@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatDate, formatMoney, formatQty, formatRM, formatValue } from './format.js';
+import { formatDate, formatDateTime, formatMoney, formatQty, formatRM, formatValue } from './format.js';
 import { notChecked } from './labels.js';
 
 test('money is shown in ringgit from integer sen', () => {
@@ -42,4 +42,8 @@ test('every check that could not be done is named', () => {
     'Total',
     'Duplicate invoice',
   ]);
+});
+
+test('a time is shown with its Malaysian date', () => {
+  expect(formatDateTime('2026-12-26T23:30:00.000Z')).toBe('27/12/2026, 07:30:00');
 });

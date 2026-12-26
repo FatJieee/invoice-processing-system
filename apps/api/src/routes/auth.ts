@@ -28,15 +28,17 @@ export function authRoutes(deps: AppDeps, now: () => Date): Router {
       response.status(429).json({ code: 'too_many_attempts' });
       return;
     }
+    // Counted before the first await, so that guesses sent together cannot all pass the check.
+    keys.forEach((key) => limiter.record(key));
     const [user] = await deps.db.select().from(users).where(eq(users.email, address));
     const stored = user?.passwordHash ?? (await (dummy ??= hashPassword('no such account')));
     const correct = await verifyPassword(password, stored);
     if (!user || !correct) {
-      keys.forEach((key) => limiter.record(key));
       response.status(401).json({ code: 'bad_credentials' });
       return;
     }
     limiter.clear(keys[0]);
+    limiter.undo(keys[1]);
     const token = await createSession(deps.db, user.id, now());
     response.cookie(COOKIE, token, { ...cookie, maxAge: SESSION_MS });
     response.json({ id: user.id, name: user.name, role: user.role });

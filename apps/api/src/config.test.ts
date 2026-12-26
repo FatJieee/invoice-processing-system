@@ -22,3 +22,11 @@ test('refuses a model with no price', () => {
 test.each(Object.keys(env))('refuses to start without %s', (key) => {
   expect(() => loadConfig({ ...env, [key]: '' })).toThrow(key);
 });
+
+test('an empty origin list means the local development addresses', () => {
+  expect(loadConfig({ ...env, ALLOWED_ORIGINS: '' }).allowedOrigins).toBeUndefined();
+  expect(loadConfig({ ...env, ALLOWED_ORIGINS: ' , ' }).allowedOrigins).toBeUndefined();
+  expect(loadConfig({ ...env, ALLOWED_ORIGINS: 'https://a.example, https://b.example' }).allowedOrigins).toEqual([
+    'https://a.example', 'https://b.example',
+  ]);
+});

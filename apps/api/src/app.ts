@@ -45,7 +45,9 @@ const onError: ErrorRequestHandler = (error, _request, response, next) => {
     response.status(status).json({ code: 'bad_request' });
     return;
   }
-  console.error('Request failed:', (error as Error).message);
+  // Never the message: a database error repeats the query's values, such as bank accounts.
+  const { name, cause } = error as Error & { cause?: { code?: string } };
+  console.error('Request failed:', name, cause?.code ?? '');
   response.status(500).json({ code: 'internal_error' });
 };
 

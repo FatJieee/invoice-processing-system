@@ -14,5 +14,7 @@ export function failureLimiter(now: () => Date) {
     blocked: (key: string, limit: number) => recent(key).length >= limit,
     record: (key: string) => void failures.set(key, [...recent(key), now().getTime()]),
     clear: (key: string) => void failures.delete(key),
+    /** Takes back the latest count, for an attempt that turned out to be right. */
+    undo: (key: string) => void failures.get(key)?.pop(),
   };
 }

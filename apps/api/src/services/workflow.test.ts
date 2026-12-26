@@ -46,6 +46,9 @@ test('a ready invoice is submitted, and withdrawn back to ready', async () => {
   expect(await loadInvoice(t.db, id)).toMatchObject({ status: 'pending_approval', submittedBy: clerk.id, submissionSeq: 1 });
   await withdraw(t.db, id, (await current(id)).version, clerk);
   expect((await loadInvoice(t.db, id)).status).toBe('ready');
+  expect((await auditOf(t.db, id)).at(-1)).toMatchObject({
+    action: 'withdraw', actorId: clerk.id, before: { status: 'pending_approval' }, after: { status: 'ready' },
+  });
   await submit(t.db, id, (await current(id)).version, clerk);
   expect((await loadInvoice(t.db, id)).submissionSeq).toBe(2);
   expect((await auditOf(t.db, id)).map((e) => e.action)).toEqual(['submit', 'withdraw', 'submit']);

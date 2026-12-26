@@ -72,9 +72,16 @@ export async function withdraw(db: Db, id: number, version: number, actor: Actor
   await db.transaction(async (tx) => {
     const invoice = await lockForAction(tx, id, version, ['pending_approval']);
     if (actor.role === 'manager' && invoice.submittedBy !== actor.id) throw new ActionError(403, 'forbidden');
-    await transition(tx, invoice, { status: 'needs_review' }, { actorId: actor.id, action: 'withdraw' });
-    // Decides between ready and needs review.
-    await verifyAndStore(tx, id);
+    // Re-checking leaves a submitted invoice as it is, so it is taken back first.
+    await tx
+      .update(invoices)
+      .set({ status: 'needs_review', version: invoice.version + 1, updatedAt: new Date() })
+      .where(eq(invoices.id, id));
+    // Decides between ready and needs review, which the audit log then records.
+    const status = await verifyAndStore(tx, id);
+    await writeAudit(tx, {
+      invoiceId: id, actorId: actor.id, action: 'withdraw', before: { status: invoice.status }, after: { status },
+    });
   });
 }
 

@@ -1,20 +1,14 @@
-import type { HistoryEntry } from '@ips/shared';
+import type { HistoryEntry, SupplierOption } from '@ips/shared';
 import { useResource } from '../api.js';
-import { formatDate } from '../format.js';
+import { formatDateTime } from '../format.js';
 import { ACTION } from '../labels.js';
+import { describeChanges } from './changes.js';
 
 const never = () => false;
 
-/** Fields an edit changed, by name. */
-function changed(before: unknown, after: unknown): string {
-  const old = (before ?? {}) as Record<string, unknown>;
-  return Object.entries((after ?? {}) as Record<string, unknown>)
-    .filter(([key, value]) => JSON.stringify(old[key]) !== JSON.stringify(value))
-    .map(([key]) => key)
-    .join(', ');
-}
+type Props = { id: string; version: number; suppliers: SupplierOption[] };
 
-export function History({ id, version }: { id: string; version: number }) {
+export function History({ id, version, suppliers }: Props) {
   // The version is in the address only so that a change loads the list again.
   const { data } = useResource<HistoryEntry[]>(`/api/invoices/${id}/history?v=${version}`, never);
   if (!data?.length) return null;
@@ -24,9 +18,13 @@ export function History({ id, version }: { id: string; version: number }) {
       <ol className="history">
         {data.map((entry) => (
           <li key={entry.id}>
-            {formatDate(entry.createdAt)} {new Date(entry.createdAt).toLocaleTimeString('en-GB')} ·{' '}
+            {formatDateTime(entry.createdAt)} ·{' '}
             <strong>{ACTION[entry.action] ?? entry.action}</strong> · {entry.actorName}
-            {entry.action === 'edit' && <div>Changed: {changed(entry.before, entry.after) || 'nothing'}</div>}
+            {entry.action === 'edit' && (
+              <ul>
+                {describeChanges(entry.before, entry.after, suppliers).map((change) => <li key={change}>{change}</li>)}
+              </ul>
+            )}
             {entry.reason && <div>Reason: {entry.reason}</div>}
           </li>
         ))}

@@ -1,4 +1,4 @@
-import type { InvoiceDetail, InvoiceEdit, SessionUser } from '@ips/shared';
+import type { InvoiceDetail, InvoiceEdit, SessionUser, SupplierOption } from '@ips/shared';
 import { formatDate, formatQty } from '../format.js';
 
 /** Grouped figures without a currency symbol; the server reads them back exactly. */
@@ -45,4 +45,16 @@ export function allowedActions(invoice: InvoiceDetail, user: SessionUser) {
     approve: pending && manager && !invoice.involvedUserIds.includes(user.id),
     reject: pending && manager,
   };
+}
+
+/** Saving also says "a person has looked", which a failed extraction needs even with nothing to change. */
+export const canSave = (invoice: InvoiceDetail, changed: boolean): boolean =>
+  changed || invoice.blockers.includes('NOT_REVIEWED');
+
+/** The printed name, and the supplier a person picked for it, which decides which bank account is expected. */
+export function supplierLabel(invoice: InvoiceDetail, suppliers: SupplierOption[]): string {
+  const printed = invoice.supplierName ?? '—';
+  if (!invoice.supplierManual) return printed;
+  const chosen = suppliers.find((supplier) => supplier.id === invoice.supplierId)?.name ?? 'another supplier';
+  return `${printed} (matched by hand to ${chosen})`;
 }

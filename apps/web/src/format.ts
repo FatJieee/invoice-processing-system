@@ -30,3 +30,12 @@ export function formatValue(value: string | null, unit: 'sen' | 'qty_milli' | nu
   if (unit === 'qty_milli') return formatQty(Number(value));
   return value;
 }
+
+const DATE_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kuala_Lumpur',
+  day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
+/** A moment, with date and time both in Malaysian time. */
+export const formatDateTime = (iso: string): string => DATE_TIME.format(new Date(iso));

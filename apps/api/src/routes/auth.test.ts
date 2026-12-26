@@ -2,7 +2,8 @@ import { sessions, users } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
 import type { Express } from 'express';
 import request from 'supertest';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { makePdf } from '../../test/fixtures.js';
 import { createUsers, ORIGIN, PASSWORD, signIn } from '../../test/session.js';
 import { createApp } from '../app.js';
 import { localStorage } from '../storage/local.js';
@@ -80,4 +81,29 @@ test('a login body that is not text is a bad request', async () => {
   const response = await request(app).post('/api/auth/login').set('Origin', ORIGIN).send({ email: ['a'], password: 1 });
   expect(response.status).toBe(400);
   expect(await t.db.select().from(users)).toHaveLength(3);
+});
+
+test('guesses sent all at once are limited too', async () => {
+  const responses = await Promise.all(Array.from({ length: 12 }, () => login('manager1@example.test', 'not-the-password')));
+  expect(responses.filter((r) => r.status === 401)).toHaveLength(5);
+  expect(responses.filter((r) => r.status === 429)).toHaveLength(7);
+});
+
+test('successful sign-ins do not use up the limit of their address', async () => {
+  for (let i = 0; i < 25; i++) expect((await login('processor@example.test', PASSWORD)).status).toBe(200);
+});
+
+test('a failed request logs no data from the error', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const failing = createApp({
+    db: t.db,
+    storage: { ...localStorage('unused'), put: () => Promise.reject(new Error('account 5123-4567-8901')) },
+    onUploaded: () => {},
+  });
+  const agent = await signIn(failing, 'processor');
+  const response = await agent.post('/api/invoices').attach('file', Buffer.from(await makePdf([['a']])), 'a.pdf');
+  expect(response.status).toBe(500);
+  expect(logged).toHaveBeenCalled();
+  expect(JSON.stringify(logged.mock.calls)).not.toContain('5123');
+  logged.mockRestore();
 });

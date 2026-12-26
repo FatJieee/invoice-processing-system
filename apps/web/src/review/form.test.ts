@@ -1,7 +1,7 @@
 import { parseEdit } from '@ips/core';
 import type { InvoiceDetail, SessionUser } from '@ips/shared';
 import { expect, test } from 'vitest';
-import { allowedActions, toForm } from './form.js';
+import { allowedActions, canSave, supplierLabel, toForm } from './form.js';
 
 const detail = (change: Partial<InvoiceDetail> = {}): InvoiceDetail => ({
   id: 1, displayNo: 'INV-000001', status: 'ready', originalFilename: 'a.pdf', supplierName: 'Acme',
@@ -46,4 +46,18 @@ test('who may do what', () => {
   expect(can({ ...pending, involvedUserIds: [1, 2] }, manager)).toMatchObject({ approve: false, reject: true });
   expect(can({ ...pending, submittedBy: 2 }, manager)).toMatchObject({ withdraw: true });
   expect(Object.values(can({ status: 'approved' }, manager))).not.toContain(true);
+});
+
+test('a failed extraction can be saved without typing anything', () => {
+  expect(canSave(detail(), false)).toBe(false);
+  expect(canSave(detail(), true)).toBe(true);
+  expect(canSave(detail({ status: 'needs_review', blockers: ['NOT_REVIEWED'] }), false)).toBe(true);
+});
+
+test('a supplier chosen by hand is named beside the printed name', () => {
+  const suppliers = [{ id: 2, name: 'Acme' }];
+  expect(supplierLabel(detail({ supplierName: 'Evil Sdn Bhd', supplierManual: true }), suppliers)).toBe(
+    'Evil Sdn Bhd (matched by hand to Acme)',
+  );
+  expect(supplierLabel(detail({ supplierName: null }), suppliers)).toBe('—');
 });
