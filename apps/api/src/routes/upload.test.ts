@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { invoices } from '@ips/db';
+import { auditLogs, invoices, users } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
 import type { Express } from 'express';
-import request from 'supertest';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { makePdf } from '../../test/fixtures.js';
+import { createUsers, signIn } from '../../test/session.js';
 import { createApp } from '../app.js';
 import { localStorage } from '../storage/local.js';
 
@@ -15,12 +15,15 @@ let t: TestDb;
 let dir: string;
 let app: Express;
 let kicks: number;
+let agent: Awaited<ReturnType<typeof signIn>>;
 
 beforeEach(async () => {
   t = await createTestDb();
   dir = mkdtempSync(path.join(tmpdir(), 'ips-upload-'));
   kicks = 0;
   app = createApp({ db: t.db, storage: localStorage(dir), onUploaded: () => kicks++ });
+  await createUsers(t.db);
+  agent = await signIn(app, 'processor');
 });
 afterEach(async () => {
   await t.close();
@@ -28,7 +31,7 @@ afterEach(async () => {
 });
 
 const upload = (bytes: Uint8Array, name = 'invoice.pdf') =>
-  request(app).post('/api/invoices').attach('file', Buffer.from(bytes), name);
+  agent.post('/api/invoices').attach('file', Buffer.from(bytes), name);
 
 test('a PDF becomes a received invoice and wakes the worker', async () => {
   const pdf = await makePdf([['Invoice']]);
@@ -61,7 +64,7 @@ test('a file over 10 MB is refused', async () => {
 });
 
 test('a request without a file is a bad request', async () => {
-  const response = await request(app).post('/api/invoices').field('note', 'x');
+  const response = await agent.post('/api/invoices').field('note', 'x');
   expect(response.status).toBe(400);
 });
 
@@ -81,4 +84,14 @@ test('keeps a non-ASCII file name intact', async () => {
   await upload(await makePdf([['a']]), 'facture-été.pdf');
   const [row] = await t.db.select().from(invoices);
   expect(row!.originalFilename).toBe('facture-été.pdf');
+});
+
+test('records who uploaded it, and says so in the audit log', async () => {
+  const response = await upload(await makePdf([['a']]));
+  const [clerk] = (await t.db.select().from(users)).filter((u) => u.role === 'processor');
+  const [row] = await t.db.select().from(invoices);
+  expect(row!.uploadedBy).toBe(clerk!.id);
+  expect(await t.db.select().from(auditLogs)).toMatchObject([
+    { invoiceId: response.body.id, actorId: clerk!.id, action: 'upload', after: { status: 'received' } },
+  ]);
 });

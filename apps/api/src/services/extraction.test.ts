@@ -237,14 +237,17 @@ test('a failed model call is logged with its status, without the invoice text', 
   log.mockRestore();
 });
 
+/** Leaves out the upload entry, which names no one in these tests either. */
+const systemEntries = async (id: number) => (await auditOf(t.db, id)).filter((entry) => entry.action !== 'upload');
+
 test('extraction results are written to the audit log as the system', async () => {
   const good = await extract([content()]);
-  expect(await auditOf(t.db, good.id)).toMatchObject([
+  expect(await systemEntries(good.id)).toMatchObject([
     { action: 'extracted', actorId: null, after: { status: 'ready', failureReason: null } },
   ]);
   calls = 0;
   const bad = await extract([failure(false)]);
-  expect(await auditOf(t.db, bad.id)).toMatchObject([
+  expect(await systemEntries(bad.id)).toMatchObject([
     { action: 'extraction_failed', actorId: null, after: { status: 'needs_review', failureReason: 'llm_rejected' } },
   ]);
 });
@@ -254,5 +257,5 @@ test('an interrupted extraction is written to the audit log', async () => {
   await claimNext(t.db, NOW);
   await claimNext(t.db, new Date(NOW.getTime() + 6 * 60_000));
   await claimNext(t.db, new Date(NOW.getTime() + 12 * 60_000));
-  expect(await auditOf(t.db, id)).toMatchObject([{ action: 'extraction_failed', after: { failureReason: 'interrupted' } }]);
+  expect(await systemEntries(id)).toMatchObject([{ action: 'extraction_failed', after: { failureReason: 'interrupted' } }]);
 });

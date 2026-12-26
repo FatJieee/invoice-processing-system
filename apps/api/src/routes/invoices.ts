@@ -19,7 +19,8 @@ export function invoiceRoutes(deps: AppDeps): Router {
       response.status(400).json({ code: 'no_file' });
       return;
     }
-    const result = await ingest(deps, { bytes: request.file.buffer, filename: request.file.originalname });
+    const file = { bytes: request.file.buffer, filename: request.file.originalname };
+    const result = await ingest(deps, file, request.user!.id);
     if (!result.ok) {
       response.status(result.reason === 'too_large' ? 413 : 422).json({ code: result.reason });
       return;

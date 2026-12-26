@@ -1,23 +1,26 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { invoices, seed } from '@ips/db';
+import { invoices } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
 import type { Express } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { insertExtracted } from '../../test/invoice-data.js';
+import { createUsers, signIn } from '../../test/session.js';
 import { createApp } from '../app.js';
 import { verifyAndStore } from '../services/verify-invoice.js';
 import { localStorage } from '../storage/local.js';
 
 let t: TestDb;
 let app: Express;
+let agent: Awaited<ReturnType<typeof signIn>>;
 
 beforeEach(async () => {
   t = await createTestDb();
-  await seed(t.db);
+  await createUsers(t.db);
   app = createApp({ db: t.db, storage: localStorage('unused'), onUploaded: () => {} });
+  agent = await signIn(app, 'processor');
 });
 afterEach(() => t.close());
 
@@ -26,8 +29,8 @@ test('lists newest first, twenty to a page, with the anomaly count', async () =>
   for (let i = 0; i < 21; i++) ids.push(await insertExtracted(t.db, { invoiceNumber: null, invoiceNumberNormalized: null }));
   await t.db.transaction((tx) => verifyAndStore(tx, ids[20]!));
 
-  const first = await request(app).get('/api/invoices');
-  const second = await request(app).get('/api/invoices?page=2');
+  const first = await agent.get('/api/invoices');
+  const second = await agent.get('/api/invoices?page=2');
 
   expect(first.body.total).toBe(21);
   expect(first.body.items).toHaveLength(20);
@@ -42,7 +45,7 @@ test('lists newest first, twenty to a page, with the anomaly count', async () =>
 test('counts anomalies per invoice', async () => {
   const id = await insertExtracted(t.db, { totalSen: 1, bankAccounts: ['999'] });
   await t.db.transaction((tx) => verifyAndStore(tx, id));
-  const response = await request(app).get('/api/invoices');
+  const response = await agent.get('/api/invoices');
   expect(response.body.items[0].anomalyCount).toBe(2);
 });
 
@@ -50,7 +53,7 @@ test('returns the extracted fields, lines, anomalies and check results', async (
   const id = await insertExtracted(t.db, { totalSen: 323_400 });
   await t.db.transaction((tx) => verifyAndStore(tx, id));
 
-  const { status, body } = await request(app).get(`/api/invoices/${id}`);
+  const { status, body } = await agent.get(`/api/invoices/${id}`);
 
   expect(status).toBe(200);
   expect(body).toMatchObject({
@@ -64,7 +67,7 @@ test('returns the extracted fields, lines, anomalies and check results', async (
 
 test('does not expose internal columns', async () => {
   const id = await insertExtracted(t.db);
-  const { body } = await request(app).get(`/api/invoices/${id}`);
+  const { body } = await agent.get(`/api/invoices/${id}`);
   for (const key of ['fileKey', 'fileSha256', 'attemptToken', 'leaseUntil', 'sourceKey', 'checksHash']) {
     expect(body).not.toHaveProperty(key);
   }
@@ -75,12 +78,12 @@ test('an invoice not yet checked has no check results', async () => {
     .insert(invoices)
     .values({ status: 'received', source: 'web', originalFilename: 'a.pdf', fileKey: 'pdf/x.pdf', fileSha256: 'x', fileSize: 1 })
     .returning();
-  const { body } = await request(app).get(`/api/invoices/${row!.id}`);
+  const { body } = await agent.get(`/api/invoices/${row!.id}`);
   expect(body).toMatchObject({ lines: [], anomalies: [], blockers: [], checks: null });
 });
 
 test.each([['999999', 404], ['abc', 400], ['0', 400], ['99999999999999999999', 400]])('id %s gives %i', async (id, code) => {
-  expect((await request(app).get(`/api/invoices/${id}`)).status).toBe(code);
+  expect((await agent.get(`/api/invoices/${id}`)).status).toBe(code);
 });
 
 test('serves the built web page, and still answers unknown API paths with 404', async () => {
@@ -89,7 +92,7 @@ test('serves the built web page, and still answers unknown API paths with 404', 
   const withWeb = createApp({ db: t.db, storage: localStorage('unused'), onUploaded: () => {}, webDir: dir });
   try {
     expect((await request(withWeb).get('/')).text).toContain('<title>app</title>');
-    expect((await request(withWeb).get('/api/nothing')).status).toBe(404);
+    expect((await (await signIn(withWeb, 'processor')).get('/api/nothing')).status).toBe(404);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

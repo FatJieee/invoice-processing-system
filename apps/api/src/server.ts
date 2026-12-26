@@ -26,6 +26,8 @@ const app = createApp({
   storage,
   onUploaded: worker.kick,
   webDir: path.join(repoRoot, 'apps/web/dist'),
+  allowedOrigins: config.allowedOrigins,
+  secureCookie: config.secureCookie,
 });
 
 const server = await listen(app, config.port).catch(async (error: NodeJS.ErrnoException) => {

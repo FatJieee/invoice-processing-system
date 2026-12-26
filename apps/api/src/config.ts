@@ -3,7 +3,15 @@ import { repoRoot } from '@ips/db';
 import { hasPrice } from './llm/pricing.js';
 
 export type LlmConfig = { provider: string; baseUrl: string; model: string; apiKey: string };
-export type Config = { databaseUrl: string; storageDir: string; port: number; llm: LlmConfig };
+export type Config = {
+  databaseUrl: string;
+  storageDir: string;
+  port: number;
+  /** Pages that may send writes; the default covers local development. */
+  allowedOrigins: string[] | undefined;
+  secureCookie: boolean;
+  llm: LlmConfig;
+};
 
 export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | undefined>): Config {
   const required = (key: string) => {
@@ -18,6 +26,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     databaseUrl: required('DATABASE_URL'),
     storageDir: path.resolve(repoRoot, required('STORAGE_DIR')),
     port: Number(env.PORT || 3000),
+    allowedOrigins: env.ALLOWED_ORIGINS?.split(',').map((origin) => origin.trim()).filter(Boolean),
+    secureCookie: env.NODE_ENV === 'production',
     llm: {
       provider: required('LLM_PROVIDER'),
       baseUrl: required('LLM_BASE_URL'),

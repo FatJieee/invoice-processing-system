@@ -1,10 +1,22 @@
 import type { Db } from '@ips/db';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import multer from 'multer';
+import { checkOrigin, requireSession } from './auth/middleware.js';
+import { authRoutes } from './routes/auth.js';
 import { invoiceRoutes } from './routes/invoices.js';
 import type { FileStorage } from './storage/local.js';
 
-export type AppDeps = { db: Db; storage: FileStorage; onUploaded(): void; webDir?: string };
+export type AppDeps = {
+  db: Db;
+  storage: FileStorage;
+  onUploaded(): void;
+  webDir?: string;
+  now?: () => Date;
+  allowedOrigins?: string[];
+  secureCookie?: boolean;
+};
+
+export const DEFAULT_ORIGINS = ['127.0.0.1', 'localhost'].flatMap((host) => [`http://${host}:5173`, `http://${host}:3000`]);
 
 const onError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) {
@@ -16,6 +28,12 @@ const onError: ErrorRequestHandler = (error, _request, response, next) => {
     response.status(tooLarge ? 413 : 400).json({ code: tooLarge ? 'too_large' : 'bad_request' });
     return;
   }
+  // The JSON body parser reports a bad or oversized body this way.
+  const { type, status } = error as { type?: string; status?: number };
+  if (type?.startsWith('entity.') && status) {
+    response.status(status).json({ code: 'bad_request' });
+    return;
+  }
   console.error('Request failed:', (error as Error).message);
   response.status(500).json({ code: 'internal_error' });
 };
@@ -23,6 +41,10 @@ const onError: ErrorRequestHandler = (error, _request, response, next) => {
 export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
+  const now = deps.now ?? (() => new Date());
+  app.use('/api', checkOrigin(deps.allowedOrigins ?? DEFAULT_ORIGINS), express.json({ limit: '256kb' }));
+  app.use('/api/auth', authRoutes(deps, now));
+  app.use('/api', requireSession(deps.db, now));
   app.use('/api/invoices', invoiceRoutes(deps));
   if (deps.webDir) app.use(express.static(deps.webDir));
   app.use(onError);
