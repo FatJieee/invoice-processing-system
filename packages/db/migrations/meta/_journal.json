@@ -8,6 +8,20 @@
       "when": 1798119973320,
       "tag": "0000_quick_malice",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798292151297,
+      "tag": "0001_stale_lord_tyger",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798292152494,
+      "tag": "0002_audit_triggers",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid,
+  bigint, boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
@@ -62,6 +62,31 @@ export const poLines = pgTable(
   ],
 );
 
+export const USER_ROLES = ['processor', 'manager'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const users = pgTable(
+  'users',
+  {
+    id: id(),
+    email: text().notNull().unique(),
+    name: text().notNull(),
+    role: text().$type<UserRole>().notNull(),
+    passwordHash: text('password_hash').notNull(),
+  },
+  () => [check('users_role', sql.raw(`role in (${USER_ROLES.map((r) => `'${r}'`).join(', ')})`))],
+);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: bigint('user_id', { mode: 'number' }).notNull().references(() => users.id),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('sessions_user').on(t.userId)],
+);
+
 export const invoices = pgTable(
   'invoices',
   {
@@ -91,6 +116,15 @@ export const invoices = pgTable(
     totalSen: bigint('total_sen', { mode: 'number' }),
     bankAccounts: text('bank_accounts').array().notNull().default(sql`'{}'::text[]`),
 
+    supplierManual: boolean('supplier_manual').notNull().default(false),
+
+    uploadedBy: bigint('uploaded_by', { mode: 'number' }).references(() => users.id),
+    submittedBy: bigint('submitted_by', { mode: 'number' }).references(() => users.id),
+    submissionSeq: integer('submission_seq').notNull().default(0),
+    decidedBy: bigint('decided_by', { mode: 'number' }).references(() => users.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+
     attemptToken: uuid('attempt_token'),
     leaseUntil: timestamp('lease_until', { withTimezone: true }),
     extractionAttempts: integer('extraction_attempts').notNull().default(0),
@@ -107,6 +141,10 @@ export const invoices = pgTable(
     check(
       'invoices_approved_complete',
       sql`${t.status} <> 'approved' or (${t.supplierId} is not null and ${t.invoiceNumberNormalized} is not null and ${t.totalSen} is not null)`,
+    ),
+    check(
+      'invoices_approved_by',
+      sql`${t.status} <> 'approved' or (${t.decidedBy} is not null and ${t.submittedBy} is not null and ${t.decidedBy} <> ${t.submittedBy} and ${t.decidedBy} is distinct from ${t.uploadedBy})`,
     ),
     uniqueIndex('invoices_approved_once')
       .on(t.supplierId, t.invoiceNumberNormalized)
@@ -149,6 +187,23 @@ export const invoiceAnomalies = pgTable(
     diffUnit: text('diff_unit').$type<'sen' | 'qty_milli'>(),
   },
   (t) => [index('invoice_anomalies_invoice').on(t.invoiceId), index('invoice_anomalies_code').on(t.code)],
+);
+
+/** Append-only: a trigger refuses updates, deletes and truncation. */
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: id(),
+    invoiceId: bigint('invoice_id', { mode: 'number' }).notNull().references(() => invoices.id),
+    /** Null when the system did it. */
+    actorId: bigint('actor_id', { mode: 'number' }).references(() => users.id),
+    action: text().notNull(),
+    before: jsonb(),
+    after: jsonb(),
+    reason: text(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('audit_logs_invoice').on(t.invoiceId, t.id)],
 );
 
 export const llmCalls = pgTable(

@@ -1,11 +1,35 @@
 import { normalizeAccount, normalizePoNumber, normalizeSupplierName } from '@ips/core';
 import type { Db } from './client.js';
-import { poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers } from './schema.js';
+import { hashPassword } from './password.js';
+import { poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
 import { SEED_SUPPLIERS } from './seed-data.js';
 
+export type SeedPasswords = { processor?: string; manager1?: string; manager2?: string };
+
+const MIN_PASSWORD = 10;
+export const SEED_USERS = [
+  { key: 'processor', email: 'processor@example.test', name: 'Processor', role: 'processor' },
+  { key: 'manager1', email: 'manager1@example.test', name: 'Manager One', role: 'manager' },
+  { key: 'manager2', email: 'manager2@example.test', name: 'Manager Two', role: 'manager' },
+] as const;
+
+/** Creates or re-passwords the users that were given a password. */
+async function seedUsers(db: Db, passwords: SeedPasswords): Promise<void> {
+  for (const { key, ...user } of SEED_USERS) {
+    const password = passwords[key];
+    if (!password) continue;
+    if (password.length < MIN_PASSWORD) {
+      throw new Error(`The password for ${key} must have at least ${MIN_PASSWORD} characters`);
+    }
+    const fields = { ...user, passwordHash: await hashPassword(password) };
+    await db.insert(users).values(fields).onConflictDoUpdate({ target: users.email, set: fields });
+  }
+}
+
 /** Upserts by natural key and deletes nothing, so invoices that point at this data stay valid. */
-export async function seed(db: Db): Promise<void> {
+export async function seed(db: Db, passwords: SeedPasswords = {}): Promise<void> {
   await db.transaction(async (tx) => {
+    await seedUsers(tx, passwords);
     for (const entry of SEED_SUPPLIERS) {
       const fields = { code: entry.code, name: entry.name, nameNormalized: normalizeSupplierName(entry.name) };
       const [supplier] = await tx
