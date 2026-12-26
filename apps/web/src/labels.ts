@@ -69,3 +69,29 @@ export const notChecked = (checks: Record<string, string> | null): string[] =>
   Object.entries(checks ?? {})
     .filter(([, result]) => result === 'not_checkable')
     .map(([name]) => CHECK[name] ?? name);
+
+export const ACTION: Record<string, string> = {
+  upload: 'Uploaded',
+  extracted: 'Read by the system',
+  extraction_failed: 'Extraction failed',
+  rechecked: 'Checked again',
+  edit: 'Edited',
+  submit: 'Submitted for approval',
+  withdraw: 'Withdrawn',
+  approve: 'Approved',
+  reject: 'Rejected',
+};
+
+/** Why the server refused a change, in words. */
+export const REFUSED: Record<string, string> = {
+  version_conflict: 'Someone else changed this invoice.',
+  status_changed: 'The status of this invoice has changed.',
+  invalid_field: 'A value could not be read.',
+  not_submittable: 'This invoice cannot be submitted yet.',
+  reason_required: 'Give a reason.',
+  forbidden: 'You are not allowed to do that.',
+  self_approval: 'You cannot approve an invoice you uploaded, edited or submitted.',
+  already_approved: 'An invoice with this number from this supplier is already approved.',
+  result_changed: 'The check results changed. Look again before approving.',
+  unreachable: 'Cannot reach the server.',
+};

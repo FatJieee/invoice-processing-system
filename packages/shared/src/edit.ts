@@ -1,6 +1,8 @@
 import type { InvoiceEdit } from '@ips/core';
 import { z } from 'zod';
 
+export type { InvoiceEdit };
+
 const typed = z.string().max(500).nullable();
 const chosen = z.number().int().positive().nullable();
 

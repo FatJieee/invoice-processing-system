@@ -18,3 +18,20 @@ input, select, textarea, button { font: inherit; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 16px 0; }
 .filters label, .login label { display: flex; flex-direction: column; font-size: 0.85rem; }
 .login { display: flex; flex-direction: column; gap: 12px; max-width: 320px; margin: 48px auto; }
+main:has(.review) { max-width: 1600px; }
+.review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.pdf { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; }
+.pdf canvas { display: block; width: 100%; margin-bottom: 8px; border: 1px solid var(--line); }
+.fields, fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.fields label, fieldset label, .actions label { display: flex; flex-direction: column; font-size: 0.85rem; }
+input, select, textarea { min-width: 0; }
+fieldset { border: 1px solid var(--line); margin: 0 0 8px; align-items: end; }
+[aria-invalid] { outline: 2px solid light-dark(#b3261e, #ffb4ab); }
+.save, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions { margin-top: 1.5rem; }
+.actions label { flex-basis: 100%; }
+.history { padding-left: 1.2rem; }
+@media (max-width: 900px) {
+  .review { grid-template-columns: minmax(0, 1fr); }
+  .pdf { position: static; max-height: 70vh; }
+}
