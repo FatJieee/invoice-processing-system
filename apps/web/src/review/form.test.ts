@@ -46,6 +46,10 @@ test('who may do what', () => {
   expect(can({ ...pending, involvedUserIds: [1, 2] }, manager)).toMatchObject({ approve: false, reject: true });
   expect(can({ ...pending, submittedBy: 2 }, manager)).toMatchObject({ withdraw: true });
   expect(Object.values(can({ status: 'approved' }, manager))).not.toContain(true);
+  expect(Object.values(can({ status: 'discarded' }, manager))).not.toContain(true);
+  expect(can({ status: 'needs_review', blockers: ['NOT_REVIEWED'] }, clerk).discard).toBe(true);
+  expect(can({}, manager).discard).toBe(true);
+  expect(can(pending, manager).discard).toBe(false);
 });
 
 test('a failed extraction can be saved without typing anything', () => {

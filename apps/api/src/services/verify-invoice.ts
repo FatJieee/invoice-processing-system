@@ -4,12 +4,12 @@ import {
   invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
   supplierAliases, supplierBankAccounts, suppliers, type Db,
 } from '@ips/db';
-import { and, asc, eq, lt, ne, or } from 'drizzle-orm';
+import { and, asc, eq, lt, ne, notInArray, or } from 'drizzle-orm';
 import { writeAudit } from './audit.js';
 import { ConflictError, lockInvoices, type Identity, type InvoiceRow } from './locks.js';
 
-/** Decided invoices are records: they are never checked or changed again. */
-const FINAL = new Set(['approved', 'rejected']);
+/** Decided and discarded invoices are records: they are never checked or changed again. */
+const FINAL = new Set(['approved', 'rejected', 'discarded']);
 
 export async function findSupplierId(tx: Db, name: string | null): Promise<number | null> {
   const normalized = name ? normalizeSupplierName(name) : '';
@@ -57,7 +57,7 @@ async function isDuplicate(tx: Db, invoice: InvoiceRow, supplierId: number): Pro
         eq(invoices.supplierId, supplierId),
         eq(invoices.invoiceNumberNormalized, invoice.invoiceNumberNormalized!),
         ne(invoices.id, invoice.id),
-        ne(invoices.status, 'rejected'),
+        notInArray(invoices.status, ['rejected', 'discarded']),
         or(lt(invoices.id, invoice.id), eq(invoices.status, 'approved')),
       ),
     )

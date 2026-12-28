@@ -6,7 +6,7 @@ import {
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 
 export const INVOICE_STATUSES = [
-  'received', 'extracting', 'needs_review', 'ready', 'pending_approval', 'approved', 'rejected',
+  'received', 'extracting', 'needs_review', 'ready', 'pending_approval', 'approved', 'rejected', 'discarded',
 ] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 

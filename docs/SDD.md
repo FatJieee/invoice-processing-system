@@ -203,7 +203,7 @@ A pure function in `core`: it takes the invoice's current values and a snapshot 
 
 ### 6.1 Duplicate invoices
 
-- Duplicate invoices are saved as usual. Duplicate lookup: same supplier and number, not `rejected`, and (smaller ID or already approved).
+- Duplicate invoices are saved as usual. Duplicate lookup: same supplier and number, not `rejected` or `discarded`, and (smaller ID or already approved).
 - The check and the write are in the same transaction, which first takes `pg_advisory_xact_lock` on (supplier_id, invoice number), so that two invoices extracted at the same time are not both left unflagged.
 - When an earlier invoice finishes extraction later, the same transaction re-verifies the invoices with the same number and a larger ID, so that "the later one is flagged".
 - The database restricts only **approval** to be unique, not the existence of several.
@@ -224,6 +224,7 @@ A pure function in `core`: it takes the invoice's current values and a snapshot 
 | Withdraw | pending_approval → ready / needs_review | Clerk; a manager only for ones they submitted |
 | Approve | pending_approval → approved | A manager who did not upload, edit or submit it |
 | Reject | pending_approval → rejected | Manager |
+| Discard (reason required) | ready / needs_review → discarded | Clerk, manager |
 
 Every write request carries `version`; the conditional update matches `id`, `version` and the allowed status, and on success sets `version + 1`. Affecting 0 rows returns 409. Each action and its audit log entry are in the same transaction.
 

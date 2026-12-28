@@ -10,7 +10,7 @@ import { MAX_PDF_BYTES } from '../pdf/inspect.js';
 import { editInvoice } from '../services/edit.js';
 import { ingest } from '../services/ingest.js';
 import { approve } from '../services/approve.js';
-import { reject, submit, withdraw } from '../services/workflow.js';
+import { discard, reject, submit, withdraw } from '../services/workflow.js';
 import { getHistory, getInvoice, listFilters, listInvoices } from '../services/read-invoices.js';
 import { parseId } from './params.js';
 
@@ -91,6 +91,14 @@ export function invoiceRoutes(deps: AppDeps): Router {
       response.json(await getInvoice(deps.db, id));
     });
   }
+
+  router.post('/:id/discard', async (request, response) => {
+    const id = parseId(request, response);
+    const input = id === null ? null : body(rejection, request, response);
+    if (id === null || !input) return;
+    await discard(deps.db, id, input.version, input.reason, request.user!);
+    response.json(await getInvoice(deps.db, id));
+  });
 
   router.post('/:id/reject', requireRole('manager'), async (request, response) => {
     const id = parseId(request, response);

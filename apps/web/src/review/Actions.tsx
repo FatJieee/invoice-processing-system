@@ -8,11 +8,12 @@ type Props = {
   /** True while there are typed changes that are not saved. */
   unsaved: boolean;
   busy: boolean;
-  act(name: 'submit' | 'withdraw' | 'approve' | 'reject', body: object): void;
+  act(name: 'submit' | 'withdraw' | 'approve' | 'reject' | 'discard', body: object): void;
 };
 
 export function Actions({ invoice, user, unsaved, busy, act }: Props) {
   const [reason, setReason] = useState('');
+  const [discarding, setDiscarding] = useState(false);
   const can = allowedActions(invoice, user);
   const version = invoice.version;
   const needsReason = invoice.anomalies.length > 0;
@@ -49,6 +50,20 @@ export function Actions({ invoice, user, unsaved, busy, act }: Props) {
         <button disabled={busy || !reason.trim()} onClick={() => act('reject', { version, reason })}>Reject</button>
       )}
       {can.withdraw && <button disabled={busy} onClick={() => act('withdraw', { version })}>Withdraw</button>}
+      {can.discard &&
+        (discarding ? (
+          <>
+            <label>Why discard it? It leaves the list and cannot be brought back.
+              <textarea rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <button disabled={busy || !reason.trim()} onClick={() => act('discard', { version, reason })}>
+              Confirm discard
+            </button>
+            <button onClick={() => setDiscarding(false)}>Cancel</button>
+          </>
+        ) : (
+          <button disabled={busy} onClick={() => setDiscarding(true)}>Discard</button>
+        ))}
       {ownWork && <p>You uploaded, edited or submitted this invoice, so another manager has to approve it.</p>}
     </section>
   );

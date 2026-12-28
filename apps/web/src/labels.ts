@@ -6,6 +6,7 @@ export const STATUS: Record<string, string> = {
   pending_approval: 'Pending approval',
   approved: 'Approved',
   rejected: 'Rejected',
+  discarded: 'Discarded',
 };
 
 export const ANOMALY: Record<string, string> = {
@@ -80,6 +81,7 @@ export const ACTION: Record<string, string> = {
   withdraw: 'Withdrawn',
   approve: 'Approved',
   reject: 'Rejected',
+  discard: 'Discarded',
 };
 
 /** Why the server refused a change, in words. */

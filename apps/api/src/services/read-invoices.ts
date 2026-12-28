@@ -8,7 +8,7 @@ import {
   type HistoryEntry, type InvoiceDetail, type InvoiceList, type InvoiceSummary,
   type PurchaseOrderDetail, type SupplierOption,
 } from '@ips/shared';
-import { and, asc, count, desc, eq, exists, gte, ilike, inArray, isNotNull, lte, notExists } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, ilike, inArray, isNotNull, lte, ne, notExists, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { blockersOf } from './verify-invoice.js';
 
@@ -42,18 +42,37 @@ export const listFilters = z.object({
 });
 export type ListFilters = z.infer<typeof listFilters>;
 
+/** Backslash, percent and underscore are wildcards to LIKE, so they are escaped. */
+const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
+/**
+ * Part of the supplier's invoice number, or of the system number shown beside it (INV-000001).
+ * Spaces and punctuation may be left out: "inv1001" finds "INV-1001".
+ */
+function numberMatches(q: string) {
+  const system = sql`'INV-' || lpad(${invoices.id}::text, greatest(6, length(${invoices.id}::text)), '0')`;
+  const bare = q.replace(/[^\p{L}\p{N}]/gu, '');
+  return or(
+    ...[sql`${invoices.invoiceNumber}`, system].flatMap((number) => [
+      ilike(number, contains(q)),
+      // Nothing left after stripping would match every invoice.
+      bare ? ilike(sql`regexp_replace(${number}, '[^[:alnum:]]', '', 'g')`, contains(bare)) : undefined,
+    ]),
+  );
+}
+
 function condition(db: Db, filters: ListFilters) {
   const anomaly = db
     .select({ id: invoiceAnomalies.id }).from(invoiceAnomalies).where(eq(invoiceAnomalies.invoiceId, invoices.id));
   return and(
-    filters.status && eq(invoices.status, filters.status),
+    // Discarded invoices are out of the way unless someone asks for them.
+    filters.status ? eq(invoices.status, filters.status) : ne(invoices.status, 'discarded'),
     filters.supplierId ? eq(invoices.supplierId, filters.supplierId) : undefined,
     filters.dateFrom ? gte(invoices.invoiceDate, filters.dateFrom) : undefined,
     filters.dateTo ? lte(invoices.invoiceDate, filters.dateTo) : undefined,
     filters.anomalies === 'yes' ? exists(anomaly) : undefined,
     filters.anomalies === 'no' ? notExists(anomaly) : undefined,
-    // Backslash, percent and underscore are wildcards to LIKE, so they are escaped.
-    filters.q ? ilike(invoices.invoiceNumber, `%${filters.q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+    filters.q ? numberMatches(filters.q) : undefined,
   );
 }
 

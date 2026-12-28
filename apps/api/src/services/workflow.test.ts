@@ -8,7 +8,7 @@ import { createUsers } from '../../test/session.js';
 import { approve } from './approve.js';
 import { editInvoice } from './edit.js';
 import { verifyAndStore } from './verify-invoice.js';
-import { reject, submit, withdraw, type Actor } from './workflow.js';
+import { discard, reject, submit, withdraw, type Actor } from './workflow.js';
 
 let t: TestDb;
 let clerk: Actor;
@@ -160,4 +160,38 @@ test('one invoice number is approved once, and an approval is final', async () =
   await expect(approveAs(first, other)).rejects.toMatchObject({ code: 'status_changed' });
   const [row] = await t.db.select().from(invoices).where(eq(invoices.id, first));
   expect(row!.status).toBe('approved');
+});
+
+test('discarding needs a reason, keeps the record and says who did it', async () => {
+  const id = await checked({ failureReason: 'not_invoice' });
+  const { version } = await current(id);
+  await expect(discard(t.db, id, version, ' ', clerk)).rejects.toMatchObject({ code: 'reason_required' });
+  await discard(t.db, id, version, 'A menu, not an invoice', clerk);
+
+  expect(await loadInvoice(t.db, id)).toMatchObject({
+    status: 'discarded', decidedBy: clerk.id, decisionReason: 'A menu, not an invoice',
+  });
+  expect((await auditOf(t.db, id)).at(-1)).toMatchObject({
+    action: 'discard', actorId: clerk.id, reason: 'A menu, not an invoice',
+    before: { status: 'needs_review' }, after: { status: 'discarded' },
+  });
+});
+
+test('a discarded invoice no longer makes another one a duplicate, and nothing more happens to it', async () => {
+  const first = await checked();
+  const second = await checked();
+  await discard(t.db, first, (await current(first)).version, 'Uploaded by mistake', manager);
+  expect(await loadInvoice(t.db, second)).toMatchObject({ status: 'ready', codes: [] });
+
+  const { version } = await current(first);
+  await expect(submit(t.db, first, version, clerk)).rejects.toMatchObject({ code: 'status_changed' });
+  await expect(discard(t.db, first, version, 'again', clerk)).rejects.toMatchObject({ code: 'status_changed' });
+  await expect(editInvoice(t.db, first, await editForm(t.db, first), clerk.id)).rejects.toMatchObject({ code: 'status_changed' });
+});
+
+test('a submitted or approved invoice cannot be discarded', async () => {
+  const id = await submitted();
+  await expect(discard(t.db, id, (await current(id)).version, 'no', manager)).rejects.toMatchObject({ code: 'status_changed' });
+  await approveAs(id, manager);
+  await expect(discard(t.db, id, (await current(id)).version, 'no', manager)).rejects.toMatchObject({ code: 'status_changed' });
 });

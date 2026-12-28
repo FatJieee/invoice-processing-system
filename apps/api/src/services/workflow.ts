@@ -98,3 +98,18 @@ export async function reject(db: Db, id: number, version: number, reason: string
     await verifyAndStore(tx, id);
   });
 }
+
+/** Takes a file that should not be here out of the work. The record stays, with who and why. */
+export async function discard(db: Db, id: number, version: number, reason: string, actor: Actor): Promise<void> {
+  const decisionReason = requireReason(reason);
+  await db.transaction(async (tx) => {
+    const invoice = await lockForAction(tx, id, version, ['ready', 'needs_review']);
+    await transition(
+      tx, invoice,
+      { status: 'discarded', decidedBy: actor.id, decidedAt: new Date(), decisionReason },
+      { actorId: actor.id, action: 'discard', reason: decisionReason },
+    );
+    // Invoices it had made duplicates are checked again.
+    await verifyAndStore(tx, id);
+  });
+}

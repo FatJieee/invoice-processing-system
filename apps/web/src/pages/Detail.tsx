@@ -157,7 +157,7 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
           {refusal.code === 'version_conflict' && <button type="button" onClick={discard}>Reload</button>}
         </p>
       )}
-      {invoice.decisionReason && <p>Decision reason: {invoice.decisionReason}</p>}
+      {invoice.decisionReason && <p>{invoice.status === 'discarded' ? 'Discarded because' : 'Decision reason'}: {invoice.decisionReason}</p>}
       <Actions invoice={invoice} user={user} unsaved={draft !== null} busy={sending} act={(name, body) => void write('POST', `/${name}`, body)} />
       <History id={id} version={invoice.version} suppliers={suppliers} />
       </div>

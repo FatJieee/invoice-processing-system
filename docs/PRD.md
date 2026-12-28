@@ -60,11 +60,13 @@ ready ⇄ needs_review                   (re-verified after corrections)
 ready / needs_review → pending_approval → approved
                                         → rejected
 pending_approval → ready / needs_review (withdrawn; decided by re-verification)
+ready / needs_review → discarded   (a file that should not be here; a reason is required)
 ```
 
 - Any transition not shown is refused and the data stays unchanged.
 - An invoice cannot be edited while `pending_approval`; it must be withdrawn first.
 - `approved` and `rejected` are final. To process a rejected invoice again, upload it again as a new record.
+- `discarded` is final too. It can be done by a clerk or a manager. The record and file are kept, the invoice is left out of the default list and of the duplicate check, and it can be found with the status filter.
 
 ## 4. Anomaly types
 
@@ -181,7 +183,7 @@ Priority: **P0** without it the system cannot complete the core flow or cannot s
 *Duplicates and accounts*
 
 12. Invoice numbers are compared ignoring case and leading/trailing spaces.
-13. When there is a duplicate, the later invoice is kept and flagged; `rejected` invoices are not considered in the duplicate check.
+13. When there is a duplicate, the later invoice is kept and flagged; `rejected` and `discarded` invoices are not considered in the duplicate check.
 14. A supplier can have several registered bank accounts. If any account shown on the invoice is not among them, BANK_ACCOUNT_MISMATCH is produced **(proposed addition: extract and check every account)**; an invoice with no account is not an anomaly, and the screen shows "Account not checked".
 
 *Goods received and cumulative totals (phase 4)*
@@ -215,7 +217,7 @@ Priority: **P0** without it the system cannot complete the core flow or cannot s
 **Failure cases**
 - If the PDF fails to load, an error is shown and the fields are still viewable.
 - Invalid input is refused and the field is pointed out.
-- The backend refuses changes to invoices that are `pending_approval`, `approved` or `rejected`.
+- The backend refuses changes to invoices that are `pending_approval`, `approved`, `rejected` or `discarded`.
 - Text from the invoice is shown as plain text, never interpreted as HTML or links.
 
 ---

@@ -216,3 +216,28 @@ test('a clerk submits over HTTP and cannot approve or reject; a manager approves
   expect([stale.status, stale.body.code, stale.body.invoice.status]).toEqual([409, 'result_changed', 'pending_approval']);
   expect((await manager.post(`/api/invoices/${id}/approve`).send(seen)).body.status).toBe('approved');
 });
+
+test('search also takes the system number, and ignores spaces and punctuation', async () => {
+  const { clean, wrong } = await twoInvoices();
+  const search = async (q: string) => ids(await agent.get(`/api/invoices?q=${encodeURIComponent(q)}`));
+  const displayNo = `INV-${String(clean).padStart(6, '0')}`;
+
+  expect(await search(displayNo)).toEqual([clean]);
+  expect(await search(displayNo.toLowerCase().replace('-', ''))).toEqual([clean]);
+  expect(await search('inv1001')).toEqual([clean]);
+  expect(await search('INV 1001')).toEqual([clean]);
+  expect(await search('zx9')).toEqual([wrong]);
+  expect(await search('--')).toEqual([]);
+});
+
+test('discarding over HTTP hides the invoice from the list unless asked for', async () => {
+  const { clean, wrong } = await twoInvoices();
+  const { version } = (await agent.get(`/api/invoices/${clean}`)).body;
+  const response = await agent.post(`/api/invoices/${clean}/discard`).send({ version, reason: 'Not ours' });
+
+  expect(response.body).toMatchObject({ status: 'discarded', decisionReason: 'Not ours' });
+  expect(ids(await agent.get('/api/invoices'))).toEqual([wrong]);
+  expect((await agent.get('/api/invoices')).body.total).toBe(1);
+  expect(ids(await agent.get('/api/invoices?q=inv'))).toEqual([wrong]);
+  expect(ids(await agent.get('/api/invoices?status=discarded'))).toEqual([clean]);
+});

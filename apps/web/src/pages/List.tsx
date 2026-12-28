@@ -69,7 +69,7 @@ export function List() {
             <option value="no">Without</option>
           </select>
         </label>
-        <label>Invoice number <input type="search" {...filter('q')} /></label>
+        <label>Invoice or number <input type="search" placeholder="INV-000001 or supplier's" {...filter('q')} /></label>
         {filtered && <button onClick={() => { setFilters(NO_FILTERS); setPage(1); }}>Clear</button>}
       </div>
       {error && <p className="error">{error}</p>}

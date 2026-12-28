@@ -44,6 +44,7 @@ export function allowedActions(invoice: InvoiceDetail, user: SessionUser) {
     withdraw: pending && (!manager || invoice.submittedBy === user.id),
     approve: pending && manager && !invoice.involvedUserIds.includes(user.id),
     reject: pending && manager,
+    discard: open,
   };
 }
 
