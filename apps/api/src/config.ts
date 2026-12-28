@@ -12,6 +12,8 @@ export type Config = {
   secureCookie: boolean;
   /** Where review links in notifications point; undefined means the local default. */
   appBaseUrl: string | undefined;
+  /** Null until both settings are given; messages wait until then. */
+  telegram: { token: string; chatId: string } | null;
   llm: LlmConfig;
 };
 
@@ -25,6 +27,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
   // Cost is recorded per call, so a model without a price must not run.
   if (!hasPrice(model)) throw new Error(`No price configured for LLM_MODEL ${model}`);
   const origins = env.ALLOWED_ORIGINS?.split(',').map((origin) => origin.trim()).filter(Boolean);
+  const token = env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = env.TELEGRAM_CHAT_ID?.trim();
   return {
     databaseUrl: required('DATABASE_URL'),
     storageDir: path.resolve(repoRoot, required('STORAGE_DIR')),
@@ -33,6 +37,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     allowedOrigins: origins?.length ? origins : undefined,
     secureCookie: env.NODE_ENV === 'production',
     appBaseUrl: env.APP_BASE_URL?.trim().replace(/\/+$/, '') || undefined,
+    telegram: token && chatId ? { token, chatId } : null,
     llm: {
       provider: required('LLM_PROVIDER'),
       baseUrl: required('LLM_BASE_URL'),

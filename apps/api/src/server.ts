@@ -4,6 +4,8 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { listen } from './listen.js';
 import { deepseekExtractor } from './llm/deepseek.js';
+import { telegramSender } from './notify/telegram.js';
+import { startNotifier } from './notify/notifier.js';
 import { localStorage } from './storage/local.js';
 import { startWorker } from './worker.js';
 
@@ -39,12 +41,16 @@ const server = await listen(app, config.port).catch(async (error: NodeJS.ErrnoEx
   process.exit(1);
 });
 console.log(`API on http://127.0.0.1:${config.port}`);
+// Only once the port is ours, so that a second copy of the app never sends the same message.
+const notifier = config.telegram ? startNotifier(connection.db, telegramSender(config.telegram)) : null;
+if (!notifier) console.log('Telegram is not configured: notifications are kept until it is.');
 worker.kick();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     server.close();
     await worker.stop();
+    await notifier?.stop();
     await connection.close();
     process.exit(0);
   });
