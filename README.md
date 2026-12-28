@@ -46,6 +46,11 @@ A manager cannot approve an invoice they uploaded, edited or submitted, which is
 The local database (PGlite) can be open in one process at a time: stop `pnpm dev` before running
 `db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` first.
 
+## Looking at the local database
+
+Stop `pnpm dev`, then run `pnpm db:studio` and open https://local.drizzle.studio. Money is stored in
+sen and quantities in thousandths. Changes made there skip the checks and the audit log.
+
 ## Sample invoices
 
 ```powershell

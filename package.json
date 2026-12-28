@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r --no-bail typecheck",
     "lint": "eslint .",
     "db:migrate": "pnpm --filter @ips/db migrate",
+    "db:studio": "pnpm --filter @ips/db studio",
     "seed": "pnpm --filter @ips/db seed",
     "dev": "pnpm -r --parallel dev",
     "samples": "tsx scripts/make-sample-invoices.ts"
