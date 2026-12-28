@@ -15,7 +15,7 @@ import { editInvoice } from './edit.js';
 import { claimNext, LEASE_MS, runExtraction, type ExtractionDeps } from './extraction.js';
 import { ingest } from './ingest.js';
 import { verifyAndStore } from './verify-invoice.js';
-import { submit, withdraw, type Actor } from './workflow.js';
+import { reject, submit, withdraw, type Actor } from './workflow.js';
 
 let t: TestDb;
 let dir: string;
@@ -127,4 +127,20 @@ test('an extraction that only cannot be submitted is announced too', async () =>
   expect(await queued()).toMatchObject([{
     eventKey: `anomaly:${id}`, body: `INV-000001 needs review: MISSING_INVOICE_NUMBER\n${LINK}${id}`,
   }]);
+});
+
+test("a manager's rejection is announced, without the reason", async () => {
+  const id = await insertExtracted(t.db);
+  await t.db.transaction((tx) => verifyAndStore(tx, id));
+  const version = async () => (await loadInvoice(t.db, id)).version;
+  const manager: Actor = { id: await userId(t.db, 'manager1'), role: 'manager' };
+  await submit(t.db, id, await version(), clerk);
+
+  await expect(reject(t.db, id, await version(), ' ', manager)).rejects.toMatchObject({ code: 'reason_required' });
+  await reject(t.db, id, await version(), 'Account 5123 is wrong', manager);
+
+  expect(await keys()).toEqual([`pending:${id}:1`, `declined:${id}`]);
+  expect((await queued())[1]).toMatchObject({
+    type: 'declined', invoiceId: id, body: `INV-000001 was rejected\n${LINK}${id}`,
+  });
 });

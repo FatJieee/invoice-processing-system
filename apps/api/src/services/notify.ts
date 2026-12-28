@@ -6,7 +6,7 @@ import type { RejectReason } from '../pdf/inspect.js';
 export const DEFAULT_APP_BASE_URL = 'http://127.0.0.1:5173';
 
 export type NotifyEvent =
-  | { type: 'anomaly' | 'failed'; invoiceId: number }
+  | { type: 'anomaly' | 'failed' | 'declined'; invoiceId: number }
   | { type: 'pending'; invoiceId: number; submissionSeq: number }
   | { type: 'rejected'; messageId: string; attachment: number; reason: RejectReason; receivedAt: Date };
 
@@ -33,6 +33,9 @@ async function compose(tx: Db, event: NotifyEvent, baseUrl: string): Promise<{ k
   const id = event.invoiceId;
   const link = `${baseUrl}/#/invoices/${id}`;
   if (event.type === 'failed') return { key: `failed:${id}`, body: `${displayNo(id)} could not be processed\n${link}` };
+
+  // The manager's reason is free text and may name amounts or accounts, so it is not sent.
+  if (event.type === 'declined') return { key: `declined:${id}`, body: `${displayNo(id)} was rejected\n${link}` };
 
   const rows = await tx
     .select({ code: invoiceAnomalies.code }).from(invoiceAnomalies).where(eq(invoiceAnomalies.invoiceId, id));

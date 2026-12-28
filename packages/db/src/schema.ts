@@ -230,7 +230,7 @@ export const notifications = pgTable(
   {
     id: id(),
     eventKey: text('event_key').notNull().unique(),
-    type: text().$type<'anomaly' | 'pending' | 'failed' | 'rejected'>().notNull(),
+    type: text().$type<'anomaly' | 'pending' | 'failed' | 'rejected' | 'declined'>().notNull(),
     invoiceId: bigint('invoice_id', { mode: 'number' }).references(() => invoices.id),
     body: text().notNull(),
     status: text().$type<'pending' | 'sent' | 'failed'>().notNull().default('pending'),

@@ -93,7 +93,14 @@ export async function withdraw(db: Db, id: number, version: number, actor: Actor
   });
 }
 
-export async function reject(db: Db, id: number, version: number, reason: string, actor: Actor): Promise<void> {
+export async function reject(
+  db: Db,
+  id: number,
+  version: number,
+  reason: string,
+  actor: Actor,
+  appBaseUrl = DEFAULT_APP_BASE_URL,
+): Promise<void> {
   const decisionReason = requireReason(reason);
   await db.transaction(async (tx) => {
     const invoice = await lockForAction(tx, id, version, ['pending_approval']);
@@ -102,6 +109,7 @@ export async function reject(db: Db, id: number, version: number, reason: string
       { status: 'rejected', decidedBy: actor.id, decidedAt: new Date(), decisionReason },
       { actorId: actor.id, action: 'reject', reason: decisionReason },
     );
+    await enqueue(tx, { type: 'declined', invoiceId: id }, appBaseUrl);
     // Invoices it had made duplicates are checked again.
     await verifyAndStore(tx, id);
   });

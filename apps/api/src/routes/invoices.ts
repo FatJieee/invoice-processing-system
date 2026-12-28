@@ -105,7 +105,7 @@ export function invoiceRoutes(deps: AppDeps): Router {
     const id = parseId(request, response);
     const input = id === null ? null : body(rejection, request, response);
     if (id === null || !input) return;
-    await reject(deps.db, id, input.version, input.reason, request.user!);
+    await reject(deps.db, id, input.version, input.reason, request.user!, deps.appBaseUrl);
     response.json(await getInvoice(deps.db, id));
   });
 

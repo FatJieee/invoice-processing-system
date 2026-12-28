@@ -257,6 +257,7 @@ Invoices with no matched purchase order skip step 1; they do not take part in cu
 |---|---|
 | The first extraction ends in needs_review | `anomaly:<invoiceId>` |
 | Submitted for approval | `pending:<invoiceId>:<submission_seq>` |
+| Rejected by a manager | `declined:<invoiceId>` |
 | Processing failed (including no readable text) | `failed:<invoiceId>` |
 | Email attachment rejected | `rejected:<messageId>:<attachment number>` |
 
