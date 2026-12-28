@@ -168,7 +168,7 @@ expect(checkSummary(null)).toEqual({ passed: [], notChecked: [] });
 
 ```ts
 expect(neighbours([9, 8, 7], 8, false)).toEqual({ previous: 9, next: 7 });
-expect(neighbours([9, 8, 7], 9, false)).toEqual({ previous: null, next: 7 });
+expect(neighbours([9, 8, 7], 9, false)).toEqual({ previous: null, next: 8 });
 expect(neighbours([9, 8, 7], 8, true)).toEqual({ previous: null, next: null });
 expect(neighbours([9, 8], 3, false)).toBeNull();
 expect(['submit', 'approve', 'reject', 'discard'].map(doneMessage))
