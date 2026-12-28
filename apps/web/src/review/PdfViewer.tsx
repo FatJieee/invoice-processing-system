@@ -8,6 +8,25 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 export function PdfViewer({ url }: { url: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const large = useRef<HTMLDivElement>(null);
+
+  /** Copies of the pages drawn so far: a cloned canvas would be blank. */
+  function enlarge() {
+    const pages = [...container.current!.querySelectorAll('canvas')];
+    if (pages.length === 0) return;
+    large.current!.replaceChildren(
+      ...pages.map((page) => {
+        const copy = document.createElement('canvas');
+        copy.width = page.width;
+        copy.height = page.height;
+        copy.setAttribute('aria-label', page.getAttribute('aria-label')!);
+        copy.getContext('2d')!.drawImage(page, 0, 0);
+        return copy;
+      }),
+    );
+    dialog.current!.showModal();
+  }
 
   useEffect(() => {
     const target = container.current!;
@@ -38,7 +57,32 @@ export function PdfViewer({ url }: { url: string }) {
   return (
     <div className="pdf">
       {failed && <p className="error">The PDF could not be shown. <a href={url}>Open it</a></p>}
-      <div ref={container} />
+      <div
+        className="pdf-pages"
+        ref={container}
+        role="button"
+        tabIndex={0}
+        aria-label="Enlarge the invoice"
+        onClick={(event) => {
+          if (event.target instanceof HTMLCanvasElement) enlarge();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          enlarge();
+        }}
+      />
+      {/* Escape closes it and returns the focus; so does a click anywhere but on a page. */}
+      <dialog
+        className="enlarged"
+        ref={dialog}
+        aria-label="Enlarged invoice"
+        onClick={(event) => {
+          if (!(event.target instanceof HTMLCanvasElement)) dialog.current!.close();
+        }}
+      >
+        <div ref={large} />
+      </dialog>
     </div>
   );
 }
