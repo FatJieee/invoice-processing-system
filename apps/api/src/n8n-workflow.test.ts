@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { repoRoot } from '@ips/db';
 import { expect, test } from 'vitest';
 
@@ -64,4 +65,22 @@ test('the file holds no credentials, keys or addresses', () => {
   expect(workflow.nodes.filter((n) => n.credentials)).toEqual([]);
   expect(text).not.toMatch(/Bearer [A-Za-z0-9]/);
   expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
+});
+
+test('n8n keeps no copy of the emails fetched by its scheduled runs', () => {
+  expect((workflow as unknown as { settings: unknown }).settings).toMatchObject({
+    saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none',
+  });
+});
+
+test('n8n is started on this computer only, outside the project, and only on a Node it supports', async () => {
+  const launcher = (await import(pathToFileURL(path.join(repoRoot, 'scripts/n8n-launch.mjs')).href)) as {
+    launch(nodeVersion: string, env: Record<string, string>): { error: string } | { cwd: string; env: Record<string, string> };
+  };
+  const started = launcher.launch('24.18.0', { PATH: 'x' }) as { cwd: string; env: Record<string, string> };
+
+  expect(started.env).toMatchObject({ PATH: 'x', N8N_LISTEN_ADDRESS: '127.0.0.1' });
+  // n8n reads a .env file where it is started, and this project's holds the app's keys.
+  expect(path.relative(repoRoot, started.cwd).startsWith('..') || path.isAbsolute(path.relative(repoRoot, started.cwd))).toBe(true);
+  expect(launcher.launch('22.13.0', {})).toEqual({ error: expect.stringContaining('Node 24') });
 });

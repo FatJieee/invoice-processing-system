@@ -1,4 +1,4 @@
-import { invoiceAnomalies, notifications, type Db } from '@ips/db';
+import { invoiceAnomalies, invoices, notifications, type Db } from '@ips/db';
 import { displayNo } from '@ips/shared';
 import { eq } from 'drizzle-orm';
 import type { RejectReason } from '../pdf/inspect.js';
@@ -13,6 +13,11 @@ export type NotifyEvent =
 const malaysiaTime = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
 });
+
+async function blockerCodes(tx: Db, invoiceId: number): Promise<string> {
+  const [row] = await tx.select({ checks: invoices.checks }).from(invoices).where(eq(invoices.id, invoiceId));
+  return ((row?.checks as { blockers: string[] } | null)?.blockers ?? []).join(', ');
+}
 
 /**
  * The whole text of a message. It leaves the system, so it is built only from the system number,
@@ -38,7 +43,10 @@ async function compose(tx: Db, event: NotifyEvent, baseUrl: string): Promise<{ k
       body: `${displayNo(id)} is waiting for approval${codes && `: ${codes}`}\n${link}`,
     };
   }
-  return codes ? { key: `anomaly:${id}`, body: `${displayNo(id)} needs review: ${codes}\n${link}` } : null;
+  // Some reasons an invoice cannot be submitted have no anomaly of their own; a person is needed
+  // all the same, and after an emailed invoice nobody is watching.
+  const why = codes || (await blockerCodes(tx, id));
+  return why ? { key: `anomaly:${id}`, body: `${displayNo(id)} needs review: ${why}\n${link}` } : null;
 }
 
 /** Queues a message in the caller's transaction, so that it exists exactly when the event does. */

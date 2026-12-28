@@ -39,6 +39,8 @@ In that mailbox, create a label named `ips-processed`.
 
 ## 5. n8n
 
+n8n needs **Node 24 or later** (the app itself runs on 22.13).
+
 ```
 pnpm n8n
 ```
@@ -57,5 +59,7 @@ Emails that arrive while the computer or n8n is off stay in Gmail and are picked
 ## When something does not arrive
 
 - The review link in a message opens only on this computer until the system is deployed.
-- An email without the `ips-processed` label has not been fully delivered. The executions list in n8n shows why; `401` means the key in n8n and in `.env` differ.
+- An email without the `ips-processed` label has not been fully delivered. To see why, open the workflow in n8n, run it by hand (**Execute workflow**) and open "Send to app": `401` means the key in n8n and in `.env` differ, and no reply means the app is not running.
+- Scheduled runs are not kept in n8n's executions list, so that it does not store a copy of every email and PDF. Runs you start by hand are kept.
+- Gmail may file an invoice under Spam, which the workflow does not read. Check there, or add a filter in the mailbox that never sends mail with attachments to Spam.
 - A password change on the Google account ends the authorisation: connect the credential again.

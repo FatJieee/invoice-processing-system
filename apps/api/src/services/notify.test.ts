@@ -120,3 +120,11 @@ test('each submission is announced; an edit and a refused submission are not', a
   expect(await keys()).toEqual([`pending:${id}:1`, `pending:${id}:2`]);
   expect((await queued())[0]!.body).toBe(`INV-000001 is waiting for approval: TOTAL_MISMATCH\n${LINK}${id}`);
 });
+
+test('an extraction that only cannot be submitted is announced too', async () => {
+  const id = await extract([content(answer({ invoiceNumber: null }))]);
+  expect((await loadInvoice(t.db, id)).status).toBe('needs_review');
+  expect(await queued()).toMatchObject([{
+    eventKey: `anomaly:${id}`, body: `INV-000001 needs review: MISSING_INVOICE_NUMBER\n${LINK}${id}`,
+  }]);
+});

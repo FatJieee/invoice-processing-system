@@ -8,7 +8,7 @@ deployed yet: the server listens on `127.0.0.1` only and must not be exposed to 
 
 ## Setup
 
-Needs Node 22.13 or later and pnpm (`corepack enable`).
+Needs Node 22.13 or later and pnpm (`corepack enable`). Email intake also needs Node 24, for n8n.
 
 ```powershell
 pnpm install

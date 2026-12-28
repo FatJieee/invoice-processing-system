@@ -120,3 +120,9 @@ test.skipIf(!process.env.TEST_DATABASE_URL)('ten deliveries at once make one inv
   expect(new Set(responses.map((r) => r.body.id)).size).toBe(1);
   expect(await rows()).toHaveLength(1);
 });
+
+test('an attachment larger than mail usually carries is still announced', async () => {
+  const response = await post({ bytes: Buffer.alloc(45 * 1024 * 1024, 1) });
+  expect(response.status).toBe(413);
+  expect(await t.db.select().from(notifications)).toMatchObject([{ eventKey: 'rejected:msg-1:1' }]);
+});

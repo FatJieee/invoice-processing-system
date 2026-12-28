@@ -277,7 +277,7 @@ Priority: **P0** without it the system cannot complete the core flow or cannot s
 **Phase:** 3
 
 **Acceptance criteria**
-1. Triggers: anomalies found after the first extraction, submission for approval (resubmitting after a withdrawal notifies again), and processing failure. Anomalies that remain after an edit do not notify again.
+1. Triggers: an invoice that needs review after the first extraction (anomalies, or something that stops submission), submission for approval (resubmitting after a withdrawal notifies again), and processing failure. Anomalies that remain after an edit do not notify again.
 2. Telegram only, sent to one fixed group, through the backend's `sendNotification()` interface.
 3. The content is only the system invoice number, the anomaly types and a review link; no bank account, amount or supplier name.
 4. Exception: a rejected email attachment has no invoice number or link; the content is only the rejection reason and the time received.

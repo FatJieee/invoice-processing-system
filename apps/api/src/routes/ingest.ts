@@ -7,9 +7,9 @@ import type { AppDeps } from '../app.js';
 import { ingest } from '../services/ingest.js';
 import { DEFAULT_APP_BASE_URL, enqueue } from '../services/notify.js';
 
-// Above the invoice limit, so that an oversized attachment still arrives with its ids and is
-// announced. Gmail attachments cannot be larger than this.
-const UPLOAD_LIMIT_BYTES = 30 * 1024 * 1024;
+// Far above the invoice limit, so that an oversized attachment still arrives with its ids and is
+// announced. Gmail receives messages of up to about 50 MB.
+const UPLOAD_LIMIT_BYTES = 60 * 1024 * 1024;
 
 const fields = z.object({
   messageId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
