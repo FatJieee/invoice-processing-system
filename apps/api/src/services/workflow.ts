@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { writeAudit } from './audit.js';
 import { ActionError } from './errors.js';
 import { lockInvoices, type InvoiceRow } from './locks.js';
+import { DEFAULT_APP_BASE_URL, enqueue } from './notify.js';
 import { blockersOf, storedIdentity, verifyAndStore } from './verify-invoice.js';
 
 export type Actor = { id: number; role: UserRole };
@@ -53,7 +54,13 @@ export async function transition(
   });
 }
 
-export async function submit(db: Db, id: number, version: number, actor: Actor): Promise<void> {
+export async function submit(
+  db: Db,
+  id: number,
+  version: number,
+  actor: Actor,
+  appBaseUrl = DEFAULT_APP_BASE_URL,
+): Promise<void> {
   await db.transaction(async (tx) => {
     const invoice = await lockForAction(tx, id, version, ['ready', 'needs_review']);
     // Checked again now, so that what is submitted rests on current data.
@@ -65,6 +72,7 @@ export async function submit(db: Db, id: number, version: number, actor: Actor):
       { status: 'pending_approval', submittedBy: actor.id, submissionSeq: invoice.submissionSeq + 1 },
       { actorId: actor.id, action: 'submit' },
     );
+    await enqueue(tx, { type: 'pending', invoiceId: id, submissionSeq: invoice.submissionSeq + 1 }, appBaseUrl);
   });
 }
 

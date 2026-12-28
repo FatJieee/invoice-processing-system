@@ -17,6 +17,7 @@ export type AppDeps = {
   now?: () => Date;
   allowedOrigins?: string[];
   secureCookie?: boolean;
+  appBaseUrl?: string;
 };
 
 export const DEFAULT_ORIGINS = ['127.0.0.1', 'localhost'].flatMap((host) => [`http://${host}:5173`, `http://${host}:3000`]);

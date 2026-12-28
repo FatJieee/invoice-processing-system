@@ -12,7 +12,7 @@ export function startWorker(deps: ExtractionDeps, intervalMs = 60_000): Worker {
     do {
       again = false;
       while (!stopped) {
-        const claim = await claimNext(deps.db, deps.now());
+        const claim = await claimNext(deps.db, deps.now(), deps.appBaseUrl);
         if (!claim) break;
         try {
           await runExtraction(deps, claim);

@@ -223,3 +223,21 @@ export const llmCalls = pgTable(
   },
   (t) => [index('llm_calls_invoice').on(t.invoiceId), index('llm_calls_created').on(t.createdAt)],
 );
+
+/** Messages waiting to be sent. A row is written in the same transaction as the event. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: id(),
+    eventKey: text('event_key').notNull().unique(),
+    type: text().$type<'anomaly' | 'pending' | 'failed' | 'rejected'>().notNull(),
+    invoiceId: bigint('invoice_id', { mode: 'number' }).references(() => invoices.id),
+    body: text().notNull(),
+    status: text().$type<'pending' | 'sent' | 'failed'>().notNull().default('pending'),
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notifications_due').on(t.status, t.nextAttemptAt)],
+);

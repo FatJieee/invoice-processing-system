@@ -9,6 +9,7 @@ import { inspectPdf } from '../pdf/inspect.js';
 import type { FileStorage } from '../storage/local.js';
 import { writeAudit } from './audit.js';
 import { lockInvoices } from './locks.js';
+import { DEFAULT_APP_BASE_URL, enqueue } from './notify.js';
 import { loadPo, resolveIdentity, verifyAndStore } from './verify-invoice.js';
 
 export const LEASE_MS = 5 * 60_000;
@@ -30,11 +31,13 @@ export type ExtractionDeps = {
   model: string;
   sleep(ms: number): Promise<void>;
   now(): Date;
+  /** Where review links in notifications point. */
+  appBaseUrl?: string;
 };
 
 const leaseFrom = (now: Date) => new Date(now.getTime() + LEASE_MS);
 
-export async function claimNext(db: Db, now: Date): Promise<Claim | null> {
+export async function claimNext(db: Db, now: Date, appBaseUrl = DEFAULT_APP_BASE_URL): Promise<Claim | null> {
   const expired = and(eq(invoices.status, 'extracting'), lt(invoices.leaseUntil, now));
   await db.transaction(async (tx) => {
     const rows = await tx
@@ -45,7 +48,7 @@ export async function claimNext(db: Db, now: Date): Promise<Claim | null> {
       })
       .where(and(expired, gte(invoices.extractionAttempts, MAX_CLAIMS)))
       .returning({ id: invoices.id });
-    for (const { id } of rows) await auditFailure(tx, id, 'interrupted');
+    for (const { id } of rows) await recordFailure(tx, id, 'interrupted', appBaseUrl);
   });
 
   const attemptToken = randomUUID();
@@ -69,11 +72,14 @@ export async function claimNext(db: Db, now: Date): Promise<Claim | null> {
 const owned = (claim: Claim) =>
   and(eq(invoices.id, claim.id), eq(invoices.attemptToken, claim.attemptToken), eq(invoices.status, 'extracting'));
 
-const auditFailure = (tx: Db, invoiceId: number, failureReason: FailureReason) =>
-  writeAudit(tx, {
+/** History entry and notification for an invoice handed to a person. */
+async function recordFailure(tx: Db, invoiceId: number, failureReason: FailureReason, appBaseUrl: string) {
+  await writeAudit(tx, {
     invoiceId, actorId: null, action: 'extraction_failed',
     before: { status: 'extracting' }, after: { status: 'needs_review', failureReason },
   });
+  await enqueue(tx, { type: 'failed', invoiceId }, appBaseUrl);
+}
 
 async function fail(deps: ExtractionDeps, claim: Claim, reason: FailureReason): Promise<void> {
   await deps.db.transaction(async (tx) => {
@@ -85,7 +91,7 @@ async function fail(deps: ExtractionDeps, claim: Claim, reason: FailureReason): 
       })
       .where(owned(claim))
       .returning({ id: invoices.id });
-    if (rows.length > 0) await auditFailure(tx, claim.id, reason);
+    if (rows.length > 0) await recordFailure(tx, claim.id, reason, deps.appBaseUrl ?? DEFAULT_APP_BASE_URL);
   });
 }
 
@@ -157,6 +163,9 @@ async function save(
       invoiceId: claim.id, actorId: null, action: 'extracted',
       before: { status: 'extracting' }, after: { status, failureReason },
     });
+    await enqueue(
+      tx, { type: failureReason ? 'failed' : 'anomaly', invoiceId: claim.id }, deps.appBaseUrl ?? DEFAULT_APP_BASE_URL,
+    );
   });
 }
 

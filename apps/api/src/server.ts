@@ -17,6 +17,7 @@ const worker = startWorker({
   storage,
   extractor: deepseekExtractor(config.llm),
   model: config.llm.model,
+  appBaseUrl: config.appBaseUrl,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now: () => new Date(),
 });
@@ -28,6 +29,7 @@ const app = createApp({
   webDir: path.join(repoRoot, 'apps/web/dist'),
   allowedOrigins: config.allowedOrigins,
   secureCookie: config.secureCookie,
+  appBaseUrl: config.appBaseUrl,
 });
 
 const server = await listen(app, config.port).catch(async (error: NodeJS.ErrnoException) => {

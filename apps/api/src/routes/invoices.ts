@@ -87,7 +87,8 @@ export function invoiceRoutes(deps: AppDeps): Router {
       const id = parseId(request, response);
       const input = id === null ? null : body(versioned, request, response);
       if (id === null || !input) return;
-      await action(deps.db, id, input.version, request.user!);
+      // Only a submission sends a message, so only it takes the link address.
+      await action(deps.db, id, input.version, request.user!, deps.appBaseUrl);
       response.json(await getInvoice(deps.db, id));
     });
   }

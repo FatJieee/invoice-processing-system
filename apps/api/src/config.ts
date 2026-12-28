@@ -10,6 +10,8 @@ export type Config = {
   /** Pages that may send writes; the default covers local development. */
   allowedOrigins: string[] | undefined;
   secureCookie: boolean;
+  /** Where review links in notifications point; undefined means the local default. */
+  appBaseUrl: string | undefined;
   llm: LlmConfig;
 };
 
@@ -30,6 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     // An empty setting means "use the default", not "allow nothing".
     allowedOrigins: origins?.length ? origins : undefined,
     secureCookie: env.NODE_ENV === 'production',
+    appBaseUrl: env.APP_BASE_URL?.trim().replace(/\/+$/, '') || undefined,
     llm: {
       provider: required('LLM_PROVIDER'),
       baseUrl: required('LLM_BASE_URL'),
