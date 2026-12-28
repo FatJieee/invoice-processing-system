@@ -12,6 +12,7 @@ export function App() {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
+  const [, setIds] = useState<number[]>([]);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -44,7 +45,16 @@ export function App() {
         {id ? (
           <Detail key={id} id={id} user={user} />
         ) : (
-          <List filters={filters} page={page} onFilters={setFilters} onPage={setPage} onChanged={changed} />
+          <List
+            user={user}
+            version={version}
+            filters={filters}
+            page={page}
+            onFilters={setFilters}
+            onPage={setPage}
+            onIds={setIds}
+            onChanged={changed}
+          />
         )}
       </main>
     </div>
