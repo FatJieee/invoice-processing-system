@@ -14,3 +14,36 @@ table.changes { width: auto; min-width: 60%; margin-top: 8px; border: 1px solid 
 .changes tr:last-child > * { border-bottom: 0; }
 .changes del { color: var(--mute); }
 .changes ins { font-weight: 700; text-decoration: none; }
+
+.shell > main:has(.split) { max-width: 1440px; }
+.title { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; margin: 14px 0 20px; }
+.title h1 { overflow-wrap: anywhere; }
+.total { text-align: right; }
+.total b { display: block; font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: stretch; }
+.stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.stack > p { margin: 0; }
+.problem { overflow: hidden; border: 1px solid #f1c6c2; border-radius: 14px; background: var(--panel); }
+.problem header { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; padding: 12px 20px; }
+.problem h3 { margin: 0; color: var(--bad); font-size: 14px; }
+.versus { display: flex; border-top: 1px solid var(--line); }
+.versus > div { flex: 1; min-width: 0; padding: 12px 20px; }
+.versus .actual { background: var(--bad-soft); }
+.versus .actual b { color: var(--bad); }
+.versus small { display: block; color: var(--mute); }
+.versus b { font-size: 20px; overflow-wrap: anywhere; }
+.checks ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 10px 0 0; padding: 0; list-style: none; }
+.checks li { display: flex; gap: 8px; align-items: center; }
+.checks li .icon { color: var(--ok); }
+.checks p { margin: 0 0 10px; }
+.stack dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; }
+.stack dt { color: var(--mute); font-size: 12px; }
+.stack dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.lines small { display: block; color: var(--mute); }
+.bad, .lines td.bad b { color: var(--bad); font-weight: 700; }
+.fields, fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.fields { margin-top: 14px; }
+.fields label, fieldset label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--mute); }
+.fields input, .fields select, fieldset input, fieldset select { color: var(--ink); font-size: 14px; }
+fieldset { align-items: end; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.stack form h2 + * { margin-top: 10px; }
