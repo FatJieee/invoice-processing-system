@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "@ips/shared": "workspace:*",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

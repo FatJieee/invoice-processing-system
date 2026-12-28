@@ -1,8 +1,3 @@
-:root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 18%, transparent); }
-body { margin: 0; font: 15px/1.5 system-ui, sans-serif; }
-main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; overflow-x: auto; }
-h1 { font-size: 1.5rem; }
-h2 { font-size: 1.1rem; margin-top: 2rem; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -11,10 +6,6 @@ dt { font-size: 0.8rem; opacity: 0.7; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .upload { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .pager { display: flex; gap: 12px; align-items: center; }
-.error { color: light-dark(#b3261e, #ffb4ab); }
-.warning { color: light-dark(#8a5300, #ffb95c); }
-header { display: flex; gap: 12px; justify-content: flex-end; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-input, select, textarea, button { font: inherit; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 16px 0; }
 .filters label, .login label { display: flex; flex-direction: column; font-size: 0.85rem; }
 .login { display: flex; flex-direction: column; gap: 12px; max-width: 320px; margin: 48px auto; }
@@ -26,7 +17,6 @@ main:has(.review) { max-width: 1600px; overflow-x: visible; }
 .fields label, fieldset label, .actions label { display: flex; flex-direction: column; font-size: 0.85rem; }
 input, select, textarea { min-width: 0; }
 fieldset { border: 1px solid var(--line); margin: 0 0 8px; align-items: end; }
-[aria-invalid] { outline: 2px solid light-dark(#b3261e, #ffb4ab); }
 .save, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .actions { margin-top: 1.5rem; }
 .actions label { flex-basis: 100%; }

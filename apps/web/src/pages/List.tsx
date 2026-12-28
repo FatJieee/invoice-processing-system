@@ -1,20 +1,27 @@
 import type { InvoiceList, SupplierOption } from '@ips/shared';
 import { useState } from 'react';
 import { inProgress, listQuery, NO_FILTERS, send, useResource, type Filters } from '../api.js';
+
+type Props = {
+  filters: Filters;
+  page: number;
+  onFilters(filters: Filters): void;
+  onPage(page: number): void;
+  /** Something was added, so the counts are out of date. */
+  onChanged(): void;
+};
 import { formatMoney } from '../format.js';
 import { REJECT, STATUS } from '../labels.js';
 
 const busy = (list: InvoiceList) => list.items.some((item) => inProgress(item.status));
 const never = () => false;
 
-export function List() {
-  const [page, setPage] = useState(1);
+export function List({ filters, page, onFilters: setFilters, onPage: setPage, onChanged }: Props) {
   const [message, setMessage] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const { data, error, reload } = useResource<InvoiceList>(`/api/invoices?${listQuery(filters, page)}`, busy);
   const suppliers = useResource<SupplierOption[]>('/api/suppliers', never).data ?? [];
-  const filtered = Object.values(filters).some((value) => value !== '');
+  const filtered = Object.entries(filters).some(([name, value]) => name !== 'status' && value !== '');
   const filter = (name: keyof Filters) => ({
     value: filters[name],
     onChange: (event: { target: { value: string } }) => {
@@ -37,6 +44,7 @@ export function List() {
     setUploading(false);
     setPage(1);
     reload();
+    onChanged();
   }
 
   return (
@@ -48,12 +56,6 @@ export function List() {
       </label>
       <p role="status">{uploading ? 'Uploading…' : message}</p>
       <div className="filters">
-        <label>Status
-          <select {...filter('status')}>
-            <option value="">All</option>
-            {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
         <label>Supplier
           <select {...filter('supplierId')}>
             <option value="">All</option>
@@ -70,7 +72,7 @@ export function List() {
           </select>
         </label>
         <label>Invoice or number <input type="search" placeholder="INV-000001 or supplier's" {...filter('q')} /></label>
-        {filtered && <button onClick={() => { setFilters(NO_FILTERS); setPage(1); }}>Clear</button>}
+        {filtered && <button onClick={() => { setFilters({ ...NO_FILTERS, status: filters.status }); setPage(1); }}>Clear</button>}
       </div>
       {error && <p className="error">{error}</p>}
       {data && data.total === 0 && <p>{filtered ? 'No invoices match.' : 'No invoices yet.'}</p>}

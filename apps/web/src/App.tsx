@@ -1,16 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { NO_FILTERS, type Filters } from './api.js';
 import { useSession } from './auth.js';
+import { Sidebar } from './components/Sidebar.js';
 import { Login } from './pages/Login.js';
 import { Detail } from './pages/Detail.js';
 import { List } from './pages/List.js';
 
 export function App() {
   const [hash, setHash] = useState(window.location.hash);
+  // Kept here so that the list is as it was on the way back from an invoice.
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [page, setPage] = useState(1);
+  const [version, setVersion] = useState(0);
+  const changed = useCallback(() => setVersion((v) => v + 1), []);
+
   useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
+    const onChange = () => {
+      setHash(window.location.hash);
+      changed();
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
-  }, []);
+  }, [changed]);
 
   const { user, loading, signIn, signOut } = useSession();
   if (loading) return <main><p>Loading…</p></main>;
@@ -18,12 +29,24 @@ export function App() {
 
   const id = /^#\/invoices\/(\d+)$/.exec(hash)?.[1];
   return (
-    <>
-      <header>
-        <span>{user.name} · {user.role === 'manager' ? 'Manager' : 'Processor'}</span>
-        <button onClick={() => void signOut()}>Sign out</button>
-      </header>
-      <main>{id ? <Detail key={id} id={id} user={user} /> : <List />}</main>
-    </>
+    <div className="shell">
+      <Sidebar
+        user={user}
+        status={id ? null : filters.status}
+        version={version}
+        onStatus={(status) => {
+          setFilters((current) => ({ ...current, status }));
+          setPage(1);
+        }}
+        onSignOut={() => void signOut()}
+      />
+      <main>
+        {id ? (
+          <Detail key={id} id={id} user={user} />
+        ) : (
+          <List filters={filters} page={page} onFilters={setFilters} onPage={setPage} onChanged={changed} />
+        )}
+      </main>
+    </div>
   );
 }

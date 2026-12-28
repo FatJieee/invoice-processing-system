@@ -1,0 +1,15 @@
+.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
+.shell > main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 32px 64px; }
+.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; height: 100vh; overflow-y: auto; padding: 22px 16px; background: var(--panel); border-right: 1px solid var(--line); }
+.brand { display: flex; gap: 12px; align-items: center; padding: 0 8px 24px; font-size: 19px; font-weight: 700; }
+.logo { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 9px; background: var(--primary); color: #fff; }
+.sidebar a { display: flex; gap: 13px; align-items: center; padding: 11px 12px; border-radius: 9px; color: var(--mute); font-size: 15px; font-weight: 500; text-decoration: none; }
+.sidebar a:hover { background: var(--canvas); }
+.sidebar a[aria-current] { background: var(--selected); color: var(--primary); font-weight: 700; }
+.count { min-width: 26px; margin-left: auto; padding: 1px 6px; border-radius: 6px; background: var(--canvas); font-size: 12px; font-weight: 700; text-align: center; }
+.sidebar a[aria-current] .count { background: var(--primary); color: #fff; }
+.who { flex: none; margin-top: auto; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.me { display: flex; gap: 12px; align-items: center; padding: 14px; color: var(--mute); }
+.me strong { display: block; color: var(--ink); line-height: 1.3; }
+button.signout { width: 100%; padding: 11px; border-width: 1px 0 0; border-radius: 0; color: var(--mute); }
+button.signout:hover:not(:disabled) { background: var(--bad-soft); color: var(--bad); }
