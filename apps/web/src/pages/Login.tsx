@@ -1,6 +1,7 @@
 import type { SessionUser } from '@ips/shared';
 import { useState, type FormEvent } from 'react';
 import { send } from '../api.js';
+import { Icon } from '../components/Icon.js';
 
 const MESSAGES: Record<string, string> = {
   bad_credentials: 'Wrong email or password.',
@@ -24,7 +25,8 @@ export function Login({ onSignedIn }: { onSignedIn(user: SessionUser): void }) {
   }
 
   return (
-    <form className="login" onSubmit={(event) => void submit(event)}>
+    <form className="panel login" onSubmit={(event) => void submit(event)}>
+      <div className="brand"><span className="logo"><Icon name="invoice" /></span>Invoice Desk</div>
       <h1>Sign in</h1>
       <label>Email
         <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -32,7 +34,7 @@ export function Login({ onSignedIn }: { onSignedIn(user: SessionUser): void }) {
       <label>Password
         <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <button disabled={busy}>Sign in</button>
+      <button className="primary" disabled={busy}>Sign in</button>
       <p role="alert" className="error">{message}</p>
     </form>
   );
