@@ -64,3 +64,5 @@ fieldset { align-items: end; margin: 0 0 10px; border: 1px solid var(--line); bo
 .enlarged { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; padding: 32px; overflow: auto; border: 0; background: transparent; cursor: zoom-out; }
 .enlarged::backdrop { background: #0f1a12b8; }
 .enlarged canvas { display: block; width: min(960px, 100%); margin: 0 auto 16px; background: #fff; cursor: default; }
+.lines th, .lines td { padding-right: 10px; padding-left: 10px; }
+.lines th:first-child, .lines td:first-child { padding-left: 20px; }
