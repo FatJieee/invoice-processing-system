@@ -30,3 +30,12 @@ test('an empty origin list means the local development addresses', () => {
     'https://a.example', 'https://b.example',
   ]);
 });
+
+test('an intake key too short to be safe stops the start', () => {
+  const env = {
+    DATABASE_URL: 'pglite:./x', STORAGE_DIR: './y', LLM_PROVIDER: 'deepseek', LLM_BASE_URL: 'https://example.test',
+    LLM_MODEL: 'deepseek-flash', LLM_API_KEY: 'k',
+  };
+  expect(() => loadConfig({ ...env, INGEST_API_KEY: 'short' })).toThrow(/INGEST_API_KEY/);
+  expect(loadConfig({ ...env, INGEST_API_KEY: '' }).ingestKey).toBeUndefined();
+});

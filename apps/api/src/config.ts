@@ -14,6 +14,8 @@ export type Config = {
   appBaseUrl: string | undefined;
   /** Null until both settings are given; messages wait until then. */
   telegram: { token: string; chatId: string } | null;
+  /** The key n8n delivers with; undefined closes the email intake. */
+  ingestKey: string | undefined;
   llm: LlmConfig;
 };
 
@@ -27,6 +29,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
   // Cost is recorded per call, so a model without a price must not run.
   if (!hasPrice(model)) throw new Error(`No price configured for LLM_MODEL ${model}`);
   const origins = env.ALLOWED_ORIGINS?.split(',').map((origin) => origin.trim()).filter(Boolean);
+  const ingestKey = env.INGEST_API_KEY?.trim() || undefined;
+  if (ingestKey && ingestKey.length < 32) throw new Error('INGEST_API_KEY must be at least 32 characters');
   const token = env.TELEGRAM_BOT_TOKEN?.trim();
   const chatId = env.TELEGRAM_CHAT_ID?.trim();
   return {
@@ -38,6 +42,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     secureCookie: env.NODE_ENV === 'production',
     appBaseUrl: env.APP_BASE_URL?.trim().replace(/\/+$/, '') || undefined,
     telegram: token && chatId ? { token, chatId } : null,
+    ingestKey,
     llm: {
       provider: required('LLM_PROVIDER'),
       baseUrl: required('LLM_BASE_URL'),

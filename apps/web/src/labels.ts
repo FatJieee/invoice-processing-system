@@ -73,6 +73,7 @@ export const notChecked = (checks: Record<string, string> | null): string[] =>
 
 export const ACTION: Record<string, string> = {
   upload: 'Uploaded',
+  receive_email: 'Received by email',
   extracted: 'Read by the system',
   extraction_failed: 'Extraction failed',
   rechecked: 'Checked again',

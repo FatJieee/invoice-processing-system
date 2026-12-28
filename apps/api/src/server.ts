@@ -32,6 +32,7 @@ const app = createApp({
   allowedOrigins: config.allowedOrigins,
   secureCookie: config.secureCookie,
   appBaseUrl: config.appBaseUrl,
+  ingestKey: config.ingestKey,
 });
 
 const server = await listen(app, config.port).catch(async (error: NodeJS.ErrnoException) => {

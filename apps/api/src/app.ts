@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import multer from 'multer';
 import { checkOrigin, requireSession } from './auth/middleware.js';
 import { authRoutes } from './routes/auth.js';
+import { ingestRoutes } from './routes/ingest.js';
 import { invoiceRoutes } from './routes/invoices.js';
 import { referenceRoutes } from './routes/reference.js';
 import { ActionError } from './services/errors.js';
@@ -18,6 +19,8 @@ export type AppDeps = {
   allowedOrigins?: string[];
   secureCookie?: boolean;
   appBaseUrl?: string;
+  /** Without it the email intake refuses everything. */
+  ingestKey?: string;
 };
 
 export const DEFAULT_ORIGINS = ['127.0.0.1', 'localhost'].flatMap((host) => [`http://${host}:5173`, `http://${host}:3000`]);
@@ -56,6 +59,8 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   const now = deps.now ?? (() => new Date());
+  // Before the browser rules: n8n sends no Origin and has no session.
+  app.use('/api/ingest', ingestRoutes(deps, now));
   app.use('/api', checkOrigin(deps.allowedOrigins ?? DEFAULT_ORIGINS), express.json({ limit: '256kb' }));
   app.use('/api/auth', authRoutes(deps, now));
   app.use('/api', requireSession(deps.db, now));
