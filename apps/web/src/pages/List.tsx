@@ -6,6 +6,7 @@ import { initials } from '../components/initials.js';
 import { formatMoney } from '../format.js';
 import { REJECT, STATUS } from '../labels.js';
 import { apiFilters, parseDateText } from '../list/dates.js';
+import { clampPage, PAGE_SIZE } from '../list/pages.js';
 import { NextApproval } from '../list/NextApproval.js';
 
 const busy = (list: InvoiceList) => list.items.some((item) => inProgress(item.status));
@@ -33,8 +34,11 @@ export function List({ user, version, filters, page, onFilters, onPage, onIds, o
   const filtered = Object.entries(filters).some(([name, value]) => name !== 'status' && value !== '');
 
   useEffect(() => {
-    if (data) onIds(data.items.map((item) => item.id));
-  }, [data, onIds]);
+    if (!data) return;
+    onIds(data.items.map((item) => item.id));
+    const last = clampPage(page, data.total);
+    if (last !== page) onPage(last);
+  }, [data, onIds, page, onPage]);
 
   const filter = (name: keyof Filters) => ({
     value: filters[name],
@@ -135,11 +139,11 @@ export function List({ user, version, filters, page, onFilters, onPage, onIds, o
           </table>
         )}
       </div>
-      {data && data.total > 20 && (
+      {data && data.total > PAGE_SIZE && (
         <p className="pager">
           <button disabled={page === 1} onClick={() => onPage(page - 1)}>Previous page</button>
-          Page {page} of {Math.ceil(data.total / 20)}
-          <button disabled={page * 20 >= data.total} onClick={() => onPage(page + 1)}>Next page</button>
+          Page {page} of {Math.ceil(data.total / PAGE_SIZE)}
+          <button disabled={page * PAGE_SIZE >= data.total} onClick={() => onPage(page + 1)}>Next page</button>
         </p>
       )}
     </>

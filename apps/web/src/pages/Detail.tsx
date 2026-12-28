@@ -1,5 +1,5 @@
 import type { InvoiceDetail, InvoiceEdit, PurchaseOrderDetail, SessionUser, SupplierOption } from '@ips/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon.js';
 import { inProgress, send, useResource } from '../api.js';
 import { formatMoney } from '../format.js';
@@ -35,6 +35,14 @@ export function Detail({ id, user, ids, onDone, onChanged }: Props) {
   const [refusal, setRefusal] = useState<{ code: string; field?: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [opened, setOpened] = useState(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  // The buttons stay on screen, so the answer to one may be far above it.
+  useEffect(() => {
+    if (!refusal) return;
+    const marked = document.querySelector<HTMLElement>('#edit-form [aria-invalid]');
+    if (marked) marked.focus();
+    else alert.current?.scrollIntoView({ block: 'center' });
+  }, [refusal]);
   const order = useResource<PurchaseOrderDetail>(invoice?.poId ? `/api/purchase-orders/${invoice.poId}` : '/api/suppliers', never);
   if (!invoice) return <p>{error ?? 'Loading…'}</p>;
 
@@ -54,6 +62,9 @@ export function Detail({ id, user, ids, onDone, onChanged }: Props) {
     window.location.hash = `#/invoices/${to}`;
   };
 
+  // A failed extraction has no read view to go back to, only typing to drop.
+  const mustReview = invoice.blockers.includes('NOT_REVIEWED');
+
   async function write(method: 'POST' | 'PATCH', path: string, body: object) {
     setSending(true);
     setRefusal(null);
@@ -66,6 +77,7 @@ export function Detail({ id, user, ids, onDone, onChanged }: Props) {
       if (done) return onDone(done);
       return discard();
     }
+    onChanged();
     setRefusal(result);
     // Nothing typed is at risk after an action, so show the current state at once.
     if (method === 'POST') reload();
@@ -104,7 +116,7 @@ export function Detail({ id, user, ids, onDone, onChanged }: Props) {
           {inProgress(invoice.status) && <p role="status">Reading the invoice…</p>}
           {invoice.failureReason && <p className="error">{FAILURE[invoice.failureReason] ?? invoice.failureReason}</p>}
           {refusal && (
-            <p role="alert" className="error">
+            <p ref={alert} role="alert" className="error">
               {REFUSED[refusal.code] ?? 'That did not work.'}{' '}
               {refusal.code === 'version_conflict' && <button type="button" onClick={discard}>Reload</button>}
             </p>
@@ -132,7 +144,11 @@ export function Detail({ id, user, ids, onDone, onChanged }: Props) {
               <div className="row">
                 <h2>Fields</h2>
                 <span className="spacer" />
-                <button type="button" className="link" onClick={() => { setOpened(false); discard(); }}>Cancel editing</button>
+                {(!mustReview || draft !== null) && (
+                  <button type="button" className="link" onClick={() => { setOpened(false); discard(); }}>
+                    {mustReview ? 'Discard changes' : 'Cancel editing'}
+                  </button>
+                )}
               </div>
               <EditForm value={value} onChange={setDraft} invalid={refusal?.field ?? null} suppliers={suppliers} poLines={poLines} />
             </form>

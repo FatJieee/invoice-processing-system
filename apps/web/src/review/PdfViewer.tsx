@@ -1,6 +1,7 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
+import { appendNewPages } from './copies.js';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -11,20 +12,23 @@ export function PdfViewer({ url }: { url: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const large = useRef<HTMLDivElement>(null);
 
-  /** Copies of the pages drawn so far: a cloned canvas would be blank. */
+  /** Brings the enlarged view up to date. They are copies: a cloned canvas would be blank. */
+  function copyPages() {
+    const view = large.current!;
+    appendNewPages([...container.current!.querySelectorAll('canvas')], view.childElementCount, (page) => {
+      const copy = document.createElement('canvas');
+      copy.width = page.width;
+      copy.height = page.height;
+      copy.setAttribute('aria-label', page.getAttribute('aria-label')!);
+      copy.getContext('2d')!.drawImage(page, 0, 0);
+      view.append(copy);
+    });
+  }
+
   function enlarge() {
-    const pages = [...container.current!.querySelectorAll('canvas')];
-    if (pages.length === 0) return;
-    large.current!.replaceChildren(
-      ...pages.map((page) => {
-        const copy = document.createElement('canvas');
-        copy.width = page.width;
-        copy.height = page.height;
-        copy.setAttribute('aria-label', page.getAttribute('aria-label')!);
-        copy.getContext('2d')!.drawImage(page, 0, 0);
-        return copy;
-      }),
-    );
+    if (!container.current!.querySelector('canvas')) return;
+    large.current!.replaceChildren();
+    copyPages();
     dialog.current!.showModal();
   }
 
@@ -42,7 +46,9 @@ export function PdfViewer({ url }: { url: string }) {
         canvas.height = viewport.height;
         canvas.setAttribute('aria-label', `Page ${number}`);
         await page.render({ canvas, viewport }).promise;
-        if (!cancelled) target.append(canvas);
+        if (cancelled) break;
+        target.append(canvas);
+        if (dialog.current?.open) copyPages();
       }
     })().catch(() => {
       if (!cancelled) setFailed(true);
@@ -57,21 +63,24 @@ export function PdfViewer({ url }: { url: string }) {
   return (
     <div className="pdf">
       {failed && <p className="error">The PDF could not be shown. <a href={url}>Open it</a></p>}
-      <div
-        className="pdf-pages"
-        ref={container}
-        role="button"
-        tabIndex={0}
-        aria-label="Enlarge the invoice"
-        onClick={(event) => {
-          if (event.target instanceof HTMLCanvasElement) enlarge();
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          enlarge();
-        }}
-      />
+      {/* The frame fills the panel; the pages stay on screen while the fields are scrolled. */}
+      <div className="pdf-frame">
+        <div
+          className="pdf-pages"
+          ref={container}
+          role="button"
+          tabIndex={0}
+          aria-label="Enlarge the invoice"
+          onClick={(event) => {
+            if (event.target instanceof HTMLCanvasElement) enlarge();
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            enlarge();
+          }}
+        />
+      </div>
       {/* Escape closes it and returns the focus; so does a click anywhere but on a page. */}
       <dialog
         className="enlarged"

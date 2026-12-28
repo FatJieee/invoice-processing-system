@@ -41,6 +41,7 @@ export function App() {
         onStatus={(status) => {
           setFilters((current) => ({ ...current, status }));
           setPage(1);
+          changed();
         }}
         onSignOut={() => void signOut()}
       />

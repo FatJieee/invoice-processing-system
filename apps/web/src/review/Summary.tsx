@@ -42,11 +42,12 @@ export function Summary({ invoice, suppliers, poLines, onEdit }: Props) {
         <section className="panel">
           <table className="lines">
             <thead>
-              <tr><th>Item</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">Amount</th><th>PO line</th></tr>
+              <tr><th>#</th><th>Item</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">Amount</th><th>PO line</th></tr>
             </thead>
             <tbody>
               {invoice.lines.map((line) => (
                 <tr key={line.lineNo}>
+                  <td className="mute">{line.lineNo}</td>
                   <td className={flagged(line.lineNo, 'PO_LINE_UNMATCHED')}>
                     <b>{line.description ?? '—'}</b>
                     <small>{line.itemCode ?? '—'}</small>
