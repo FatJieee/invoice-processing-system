@@ -1,5 +1,6 @@
 import type { InvoiceDetail, InvoiceEdit, PurchaseOrderDetail, SessionUser, SupplierOption } from '@ips/shared';
 import { useState } from 'react';
+import { Icon } from '../components/Icon.js';
 import { inProgress, send, useResource } from '../api.js';
 import { formatMoney } from '../format.js';
 import { BLOCKER, FAILURE, REFUSED, STATUS } from '../labels.js';
@@ -8,6 +9,7 @@ import { EditForm } from '../review/EditForm.js';
 import { Checks } from '../review/Checks.js';
 import { allowedActions, canSave, toForm } from '../review/form.js';
 import { History } from '../review/History.js';
+import { doneMessage, neighbours } from '../review/navigate.js';
 import { PdfViewer } from '../review/PdfViewer.js';
 import { ProblemList } from '../review/ProblemList.js';
 import { Summary } from '../review/Summary.js';
@@ -16,7 +18,16 @@ const busy = (invoice: InvoiceDetail) => inProgress(invoice.status);
 const never = () => false;
 
 // Every value below comes from an untrusted document and is rendered as plain text.
-export function Detail({ id, user }: { id: string; user: SessionUser }) {
+type Props = {
+  id: string;
+  user: SessionUser;
+  /** The invoices of the list page this one was opened from. */
+  ids: number[];
+  onDone(message: string): void;
+  onChanged(): void;
+};
+
+export function Detail({ id, user, ids, onDone, onChanged }: Props) {
   const { data: invoice, error, reload } = useResource<InvoiceDetail>(`/api/invoices/${id}`, busy);
   const suppliers = useResource<SupplierOption[]>('/api/suppliers', never).data ?? [];
   // Typed values stay here until they are saved or the person reloads, whatever the server says.
@@ -38,6 +49,11 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
     setRefusal(null);
     reload();
   };
+  const around = neighbours(ids, invoice.id, draft !== null);
+  const open = (to: number) => {
+    window.location.hash = `#/invoices/${to}`;
+  };
+
   async function write(method: 'POST' | 'PATCH', path: string, body: object) {
     setSending(true);
     setRefusal(null);
@@ -45,6 +61,9 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
     setSending(false);
     if (result.ok) {
       setOpened(false);
+      onChanged();
+      const done = doneMessage(path.slice(1));
+      if (done) return onDone(done);
       return discard();
     }
     setRefusal(result);
@@ -54,7 +73,16 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
 
   return (
     <>
-      <p><a href="#/">← All invoices</a></p>
+      <div className="row">
+        <a className="back" href="#/"><Icon name="back" size={18} />Back to list</a>
+        <span className="spacer" />
+        {around && (
+          <>
+            <button disabled={around.previous === null} onClick={() => open(around.previous!)}>Previous</button>
+            <button disabled={around.next === null} onClick={() => open(around.next!)}>Next</button>
+          </>
+        )}
+      </div>
       <header className="title">
         <div>
           <div className="row">
@@ -107,17 +135,21 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
                 <button type="button" className="link" onClick={() => { setOpened(false); discard(); }}>Cancel editing</button>
               </div>
               <EditForm value={value} onChange={setDraft} invalid={refusal?.field ?? null} suppliers={suppliers} poLines={poLines} />
-              <p className="save">
-                <button className="primary" disabled={sending || !canSave(invoice, draft !== null)}>Save and check again</button>
-              </p>
             </form>
           ) : (
             <Summary invoice={invoice} suppliers={suppliers} poLines={poLines} onEdit={editable ? () => setOpened(true) : undefined} />
           )}
-          <Actions invoice={invoice} user={user} unsaved={draft !== null} busy={sending} act={(name, body) => void write('POST', `/${name}`, body)} />
         </div>
       </div>
       <History id={id} version={invoice.version} suppliers={suppliers} />
+      <Actions
+        invoice={invoice}
+        user={user}
+        unsaved={draft !== null}
+        busy={sending}
+        save={editing ? { disabled: sending || !canSave(invoice, draft !== null) } : undefined}
+        act={(name, body) => void write('POST', `/${name}`, body)}
+      />
     </>
   );
 }

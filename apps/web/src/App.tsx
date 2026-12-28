@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NO_FILTERS, type Filters } from './api.js';
 import { useSession } from './auth.js';
+import { Notice } from './components/Notice.js';
 import { Sidebar } from './components/Sidebar.js';
 import { Login } from './pages/Login.js';
 import { Detail } from './pages/Detail.js';
@@ -12,7 +13,9 @@ export function App() {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
-  const [, setIds] = useState<number[]>([]);
+  const [ids, setIds] = useState<number[]>([]);
+  const [notice, setNotice] = useState('');
+  const clearNotice = useCallback(() => setNotice(''), []);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -43,7 +46,17 @@ export function App() {
       />
       <main>
         {id ? (
-          <Detail key={id} id={id} user={user} />
+          <Detail
+            key={id}
+            id={id}
+            user={user}
+            ids={ids}
+            onDone={(message) => {
+              setNotice(message);
+              window.location.hash = '#/';
+            }}
+            onChanged={changed}
+          />
         ) : (
           <List
             user={user}
@@ -57,6 +70,7 @@ export function App() {
           />
         )}
       </main>
+      <Notice text={notice} onDone={clearNotice} />
     </div>
   );
 }
