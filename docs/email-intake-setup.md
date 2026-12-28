@@ -34,7 +34,7 @@ In that mailbox, create a label named `ips-processed`.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), signed in as the new account, create a project and enable the **Gmail API**.
 2. Set up the OAuth consent screen with user type **External**.
-3. **Publish the app** (publishing status "In production"). While it is in "Testing", Google ends the authorisation after 7 days.
+3. Leave the publishing status at **Testing** and add the invoice mailbox under **Audience → Test users**. In "Testing", Google ends the authorisation after 7 days: then open the Gmail credential in n8n and connect it again. Publishing to "In production" removes that limit, but needs a homepage and a privacy policy address, so it waits until the system is deployed.
 4. Create an OAuth client of type **Web application**. Take the redirect URL from the n8n credential screen in the next section and add it to the client.
 
 ## 5. n8n
@@ -62,4 +62,4 @@ Emails that arrive while the computer or n8n is off stay in Gmail and are picked
 - An email without the `ips-processed` label has not been fully delivered. To see why, open the workflow in n8n, run it by hand (**Execute workflow**) and open "Send to app": `401` means the key in n8n and in `.env` differ, and no reply means the app is not running.
 - Scheduled runs are not kept in n8n's executions list, so that it does not store a copy of every email and PDF. Runs you start by hand are kept.
 - Gmail may file an invoice under Spam, which the workflow does not read. Check there, or add a filter in the mailbox that never sends mail with attachments to Spam.
-- A password change on the Google account ends the authorisation: connect the credential again.
+- The authorisation ends after 7 days in "Testing", and after a password change on the Google account: connect the credential again. Mail waits in Gmail meanwhile.
