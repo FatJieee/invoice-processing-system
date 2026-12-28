@@ -14,7 +14,8 @@
     "db:studio": "pnpm --filter @ips/db studio",
     "seed": "pnpm --filter @ips/db seed",
     "dev": "pnpm -r --parallel dev",
-    "samples": "tsx scripts/make-sample-invoices.ts"
+    "samples": "tsx scripts/make-sample-invoices.ts",
+    "n8n": "node scripts/n8n.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,249 @@
+{
+  "id": "ipsEmailIntake01",
+  "name": "Invoice email intake",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "every-2-minutes",
+      "name": "Every 2 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 20,
+        "simple": false,
+        "filters": {
+          "q": "has:attachment filename:pdf -label:ips-processed"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "id": "get-emails",
+      "name": "Get emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item for each PDF, so that each is delivered and answered for on its own.\n// An email with none is passed on as it is, to be labelled and not fetched again.\nconst out = [];\nfor (const email of $input.all()) {\n  const messageId = email.json.id;\n  const pdfs = Object.values(email.binary ?? {}).filter(\n    (file) => file.mimeType === 'application/pdf' || /\\.pdf$/i.test(file.fileName ?? ''),\n  );\n  pdfs.forEach((file, index) => {\n    out.push({ json: { messageId, attachmentNumber: index + 1, hasPdf: true }, binary: { file } });\n  });\n  if (pdfs.length === 0) out.push({ json: { messageId, hasPdf: false } });\n}\nreturn out;"
+      },
+      "id": "split-attachments",
+      "name": "Split attachments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-pdf",
+              "leftValue": "={{ $json.hasPdf }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "has-pdf-",
+      "name": "Has PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/ingest",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messageId",
+              "value": "={{ $json.messageId }}"
+            },
+            {
+              "name": "attachmentNumber",
+              "value": "={{ $json.attachmentNumber }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "send-to-app",
+      "name": "Send to app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The replies come back in the order the files were sent. An email is done only if every\n// file was accepted (200, 201) or refused for good (413, 422); anything else is tried again.\nconst sent = $('Has PDF?').all(0);\nconst done = new Map();\n$input.all().forEach((reply, index) => {\n  const { messageId } = sent[index].json;\n  const ok = [200, 201, 413, 422].includes(reply.json.statusCode);\n  done.set(messageId, ok && done.get(messageId) !== false);\n});\nreturn [...done].filter(([, ok]) => ok).map(([messageId]) => ({ json: { messageId } }));"
+      },
+      "id": "handled-emails",
+      "name": "Handled emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "addLabels",
+        "messageId": "={{ $json.messageId }}",
+        "labelIds": []
+      },
+      "id": "add-label",
+      "name": "Add label",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every 2 minutes": {
+      "main": [
+        [
+          {
+            "node": "Get emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get emails": {
+      "main": [
+        [
+          {
+            "node": "Split attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split attachments": {
+      "main": [
+        [
+          {
+            "node": "Has PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has PDF?": {
+      "main": [
+        [
+          {
+            "node": "Send to app",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to app": {
+      "main": [
+        [
+          {
+            "node": "Handled emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handled emails": {
+      "main": [
+        [
+          {
+            "node": "Add label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
