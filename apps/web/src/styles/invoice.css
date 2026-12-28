@@ -1,0 +1,16 @@
+.history { margin-top: 20px; }
+.history h2 { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.history ol { margin: 0; padding: 8px 20px; list-style: none; }
+.history li { display: grid; grid-template-columns: 150px 28px minmax(0, 1fr); gap: 0 12px; }
+.history time { padding-top: 11px; color: var(--mute); font-size: 13px; text-align: right; }
+.history li > div { padding: 11px 0; overflow-wrap: anywhere; }
+.history > button { margin: 0 20px 16px; }
+.mark { position: relative; display: flex; justify-content: center; }
+.mark::after { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--line); content: ''; }
+.mark > span { position: relative; z-index: 1; display: grid; width: 28px; height: 28px; margin-top: 8px; place-items: center; border-radius: 50%; background: var(--selected); color: var(--primary); }
+table.changes { width: auto; min-width: 60%; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; border-collapse: separate; border-spacing: 0; }
+.changes th, .changes td { padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 400; vertical-align: top; }
+.changes th { color: var(--mute); }
+.changes tr:last-child > * { border-bottom: 0; }
+.changes del { color: var(--mute); }
+.changes ins { font-weight: 700; text-decoration: none; }

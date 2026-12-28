@@ -13,7 +13,6 @@ fieldset { border: 1px solid var(--line); margin: 0 0 8px; align-items: end; }
 .save, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .actions { margin-top: 1.5rem; }
 .actions label { flex-basis: 100%; }
-.history { padding-left: 1.2rem; }
 @media (max-width: 900px) {
   .review { grid-template-columns: minmax(0, 1fr); }
   .pdf { position: static; max-height: 70vh; }
