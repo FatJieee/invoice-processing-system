@@ -9,7 +9,7 @@ import { Checks } from '../review/Checks.js';
 import { allowedActions, canSave, toForm } from '../review/form.js';
 import { History } from '../review/History.js';
 import { PdfViewer } from '../review/PdfViewer.js';
-import { Problems } from '../review/Problems.js';
+import { ProblemList } from '../review/ProblemList.js';
 import { Summary } from '../review/Summary.js';
 
 const busy = (invoice: InvoiceDetail) => inProgress(invoice.status);
@@ -83,7 +83,7 @@ export function Detail({ id, user }: { id: string; user: SessionUser }) {
           )}
           {invoice.decisionReason && <p>{invoice.status === 'discarded' ? 'Discarded because' : 'Decision reason'}: {invoice.decisionReason}</p>}
 
-          <Problems anomalies={invoice.anomalies} currency={invoice.currency} />
+          <ProblemList anomalies={invoice.anomalies} currency={invoice.currency} />
           {invoice.blockers.length > 0 && (
             <section className="panel pad">
               <h2>Cannot be submitted</h2>

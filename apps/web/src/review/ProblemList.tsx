@@ -10,7 +10,7 @@ function Half({ side, actual }: { side: Side; actual?: boolean }) {
   );
 }
 
-export function Problems({ anomalies, currency }: { anomalies: Anomaly[]; currency: string | null }) {
+export function ProblemList({ anomalies, currency }: { anomalies: Anomaly[]; currency: string | null }) {
   if (anomalies.length === 0) return null;
   return (
     <>
