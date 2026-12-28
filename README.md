@@ -2,7 +2,8 @@
 
 AI reads supplier invoices, code checks them, a person approves them.
 
-Current state: upload, extraction, verification, sign-in, correction and manager approval. It is not
+Current state: upload, extraction, verification, sign-in, correction, manager approval, email intake and
+Telegram notifications. It is not
 deployed yet: the server listens on `127.0.0.1` only and must not be exposed to a network.
 
 ## Setup
@@ -45,6 +46,12 @@ A manager cannot approve an invoice they uploaded, edited or submitted, which is
 
 The local database (PGlite) can be open in one process at a time: stop `pnpm dev` before running
 `db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` first.
+
+## Email intake and notifications
+
+Invoices can also arrive by email: n8n on this computer delivers each PDF attachment to the app, and a
+Telegram message is sent when an invoice needs a person. Both are off until set up; see
+[docs/email-intake-setup.md](docs/email-intake-setup.md).
 
 ## Looking at the local database
 

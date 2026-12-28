@@ -125,7 +125,7 @@ All sources go through the same function:
 
 ### 4.2 n8n workflow
 
-Scheduled (every 2 minutes) → Gmail query `has:attachment filename:pdf -label:ips-processed` → POST each PDF attachment to the backend → after all attachments of an email have succeeded or been permanently rejected, apply the `ips-processed` label.
+Scheduled (every 2 minutes) → Gmail query `has:attachment filename:pdf -label:ips-processed` → POST each PDF attachment to the backend → after all attachments of an email have succeeded or been permanently rejected, apply the `ips-processed` label. Emails without a PDF attachment are labelled too. n8n `2.50.20` is started with `pnpm n8n`, which binds it to `127.0.0.1` and allows the two install scripts it needs.
 
 - A label is used instead of "time of the last query", so emails that arrived while the machine was off are still found afterwards.
 - n8n holds no business rules; it is configured only with the backend address and the Bearer key. A dedicated mailbox for receiving invoices is recommended.
@@ -260,7 +260,7 @@ Invoices with no matched purchase order skip step 1; they do not take part in cu
 | Processing failed (including no readable text) | `failed:<invoiceId>` |
 | Email attachment rejected | `rejected:<messageId>:<attachment number>` |
 
-The content is built only from the system number, the anomaly codes and `APP_BASE_URL/invoices/<id>`, sent as plain text. For a rejected attachment it is the reason and the time received.
+The content is built only from the system number, the anomaly codes and `APP_BASE_URL/#/invoices/<id>` (the app uses hash routes), sent as plain text. For a rejected attachment it is the reason and the time received.
 `event_key` ensures the same event is queued only once; if the process crashes right after a successful send and before marking it, that message is sent once more.
 
 ## 9. Security
