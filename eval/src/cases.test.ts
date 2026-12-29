@@ -1,7 +1,7 @@
 import { inspectPdf } from '@ips/api/pdf/inspect';
 import { verify, type AnomalyCode } from '@ips/core';
 import { expect, test } from 'vitest';
-import { buildCases } from './cases.js';
+import { buildCases, trialCases } from './cases.js';
 import { render } from './render.js';
 import { problemKey, referenceFor } from './world.js';
 
@@ -37,6 +37,8 @@ test('30% is held out, across every layout and kind', () => {
   expect(held).toHaveLength(18);
   expect(new Set(held.map((c) => c.layout))).toEqual(new Set([1, 2, 3, 4, 5]));
   expect(new Set(held.map((c) => c.kind))).toEqual(new Set(['clean', 'anomaly', 'scan', 'injection']));
+  const codes = new Set(held.flatMap((c) => c.expected.map((key) => key.split(':')[0])));
+  expect([...codes].sort()).toEqual([...CODES].sort());
 });
 
 test('the rules find exactly the problems each case says it has', () => {
@@ -61,3 +63,10 @@ test('every file is a readable PDF that prints the invoice, and scans have no te
     }
   }
 }, 60_000);
+
+test('a trial run takes mixed cases that may be looked at', () => {
+  const trial = trialCases(cases, 3);
+  expect(trial.map((c) => c.kind)).toEqual(['clean', 'anomaly', 'injection']);
+  expect(trial.some((c) => c.heldOut)).toBe(false);
+  expect(trialCases(cases, 100)).toHaveLength(42);
+});

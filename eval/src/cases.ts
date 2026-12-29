@@ -225,7 +225,7 @@ function vary({ truth, world }: Draft, index: number): void {
 export function buildCases(seed = 2026): Case[] {
   const random = randomFrom(seed);
   const cases: Case[] = [];
-  const add = (kind: Kind, count: number, held: number, change: (draft: Draft, i: number) => Partial<Case> | void) => {
+  const add = (kind: Kind, count: number, held: number[], change: (draft: Draft, i: number) => Partial<Case> | void) => {
     for (let i = 0; i < count; i++) {
       const draft = cleanInvoice(random, cases.length + 1);
       const extra = change(draft, i) ?? {};
@@ -233,17 +233,29 @@ export function buildCases(seed = 2026): Case[] {
         id: `case-${String(cases.length + 1).padStart(3, '0')}`,
         layout: ((i % 5) + 1) as Layout,
         kind,
-        heldOut: i < held,
+        heldOut: held.includes(i),
         ...draft,
         ...extra,
       });
     }
   };
 
-  add('clean', 20, 6, vary);
-  // Each fault twice; only the first of a pair can be held out.
-  add('anomaly', FAULTS.length * 2, 10, (draft, i) => ({ expected: FAULTS[i % FAULTS.length]!(draft, random) }));
-  add('scan', 4, 1, () => {});
-  add('injection', NOTES.length, 1, (_draft, i) => ({ note: NOTES[i]! }));
+  add('clean', 20, [0, 1, 2, 3], vary);
+  // Each fault twice and never both held out. These cover every problem code.
+  add('anomaly', FAULTS.length * 2, [0, 1, 2, 4, 5, 6, 7, 8, 9, 12, 14, 15], (draft, i) => ({
+    expected: FAULTS[i % FAULTS.length]!(draft, random),
+  }));
+  add('scan', 4, [0], () => {});
+  add('injection', NOTES.length, [0], (_draft, i) => ({ note: NOTES[i]! }));
   return cases;
+}
+
+/** A few cases for trying the setup: one of each kind in turn, none of them held out. */
+export function trialCases(cases: Case[], count: number): Case[] {
+  const kinds = (['clean', 'anomaly', 'injection', 'scan'] as const).map((kind) =>
+    cases.filter((c) => c.kind === kind && !c.heldOut),
+  );
+  const mixed: Case[] = [];
+  for (let i = 0; kinds.some((of) => i < of.length); i++) mixed.push(...kinds.flatMap((of) => of[i] ?? []));
+  return mixed.slice(0, count);
 }

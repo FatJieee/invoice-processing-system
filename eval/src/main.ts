@@ -1,11 +1,12 @@
 /** `pnpm eval [--model <name>] [--limit <n>]`. Calls the real model and costs money. */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '@ips/api/config';
 import { deepseekExtractor } from '@ips/api/llm/deepseek';
 import { loadDotEnv, repoRoot } from '@ips/db';
-import { buildCases } from './cases.js';
+import { buildCases, trialCases } from './cases.js';
+import { writeDataSet } from './dataset.js';
 import { report } from './report.js';
 import { runEvaluation } from './run.js';
 
@@ -21,18 +22,24 @@ async function main(): Promise<void> {
 
   loadDotEnv();
   const { llm } = loadConfig({ ...process.env, ...(values.model ? { LLM_MODEL: values.model } : {}) });
-  const cases = buildCases().slice(0, limit);
+  const all = buildCases();
+  const cases = limit === undefined ? all : trialCases(all, limit);
+  // A folder for each run, so that no run replaces the answers of an earlier one.
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const runDir = path.join(repoRoot, 'data/eval', llm.model, limit === undefined ? stamp : `${stamp}-trial`);
+  await writeDataSet(cases, path.join(runDir, 'invoices'));
   console.log(`Reading ${cases.length} invoices with ${llm.model}. This uses your API key and costs money.`);
+  console.log(`Invoices and answers are in ${runDir}`);
 
-  const { outcomes, answers } = await runEvaluation(cases, deepseekExtractor(llm), {
+  const { outcomes } = await runEvaluation(cases, deepseekExtractor(llm), {
     model: llm.model,
-    now: () => new Date(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    onAnswer: (id, content) => appendFileSync(path.join(runDir, 'answers.jsonl'), `${JSON.stringify({ id, content })}\n`),
     onCase: (done, { testCase }) => console.log(`${done}/${cases.length} ${testCase.id}`),
   });
 
-  save(path.join(repoRoot, 'data/eval', llm.model, 'answers.json'), JSON.stringify(answers, null, 2));
   const text = report(llm.model, new Date(), outcomes);
+  save(path.join(runDir, 'report.md'), text);
   // A trial run over part of the set is shown, not saved as the model's result.
   if (limit !== undefined) return console.log(`\n${text}`);
   const file = path.join(repoRoot, 'docs/evaluation', `${llm.model}.md`);

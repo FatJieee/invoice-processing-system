@@ -43,9 +43,12 @@ A file that cannot be read after the retries counts as every field wrong.
 
 ## Report
 
-Each run writes its raw answers to `data/eval/` (not committed) and a summary to
+Each run has its own folder in `data/eval/` (not committed) with the invoices, their ground truth
+and the raw answers, written as they arrive. It writes a summary to
 `docs/evaluation/<model>.md`: the metrics, the fields and anomalies that failed, the date and the
-model. The summary is committed. It says that the invoices are generated, so real ones will score
+model. The summary also counts files that could not be read and good invoices the model sent to
+review, and prices every call at peak rates so that runs can be compared. A run that cannot continue
+(key, balance, address, or the service down) stops and writes no report. The summary is committed. It says that the invoices are generated, so real ones will score
 lower.
 
 Choosing the default model and tuning the prompt follow from the first reports and are not part of

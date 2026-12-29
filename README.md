@@ -68,10 +68,11 @@ bank accounts.
 real model and costs money: about US$0.20 on `deepseek-flash` and US$0.60 on `deepseek-v4-pro`
 (estimated, not yet measured).
 
-- `pnpm eval --limit 3` reads only three, to check the setup for very little. No report is saved.
+- `pnpm eval --limit 3` reads only three, to check the setup for very little. The report is shown, not
+  saved to `docs/`.
 - `pnpm eval --model deepseek-v4-pro` uses another model.
 
-The model's raw answers are kept in `data/eval/`.
+Each run keeps its invoices, their ground truth and the model's raw answers in `data/eval/`.
 
 ## Looking at the local database
 

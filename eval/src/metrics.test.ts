@@ -11,7 +11,8 @@ const scan = cases.find((c) => c.kind === 'scan')!;
 const FIELDS = 19;
 
 const outcome = (testCase: Case, change: Partial<Outcome> = {}): Outcome => ({
-  testCase, data: structuredClone(testCase.truth), problems: [...testCase.expected], costMicroUsd: 100, ...change,
+  testCase, data: structuredClone(testCase.truth), problems: [...testCase.expected], costMicroUsd: 100,
+  failure: null, flagged: null, tokens: { cacheHit: 0, cacheMiss: 0, output: 0 }, ...change,
 });
 const read = (testCase: Case, edit: (data: InvoiceData) => void) => {
   const data = structuredClone(testCase.truth);
@@ -44,7 +45,8 @@ test('one wrong field is named', () => {
   const result = measure([read(clean, (data) => void (data.totalSen! += 1))]);
   expect(result.fieldAccuracy).toEqual({ hit: FIELDS - 1, of: FIELDS });
   expect(result.totalAccuracy).toEqual({ hit: 0, of: 1 });
-  expect(result.wrongFields).toEqual([`${clean.id}: totalSen`]);
+  const total = clean.truth.totalSen!;
+  expect(result.wrongFields).toEqual([`${clean.id}: totalSen (expected ${total}, read ${total + 1})`]);
 });
 
 test('a missing line and an extra line both cost five fields', () => {
@@ -54,11 +56,13 @@ test('a missing line and an extra line both cost five fields', () => {
 });
 
 test('a file that could not be read is wrong everywhere and finds nothing', () => {
-  const result = measure([outcome(faulty, { data: null, problems: [] })]);
+  const result = measure([outcome(faulty, { data: null, problems: [], failure: 'unavailable' })]);
   expect(result.fieldAccuracy!.hit).toBe(0);
   expect(result.totalAccuracy).toEqual({ hit: 0, of: 1 });
   expect(result.detectionRate).toEqual({ hit: 0, of: 1 });
-  expect(result.missed).toEqual([`${faulty.id}: ${faulty.expected[0]}`]);
+  // Named once, not once for every field.
+  expect(result.unread).toEqual([`${faulty.id}: the service did not answer`]);
+  expect([result.wrongFields, result.missed]).toEqual([[], []]);
 });
 
 test('a clean invoice that is flagged counts against both false alarm rates', () => {
@@ -80,4 +84,10 @@ test('nothing to divide by is no figure, not zero', () => {
     fieldAccuracy: null, totalAccuracy: null, detectionRate: null,
     falsePositiveByProblem: null, falsePositiveByInvoice: null, costPerInvoiceMicroUsd: null,
   });
+});
+
+test('a good invoice sent to review by the model is counted', () => {
+  const result = measure([outcome(clean, { flagged: 'not_invoice' }), outcome(faulty)]);
+  expect(result.wronglyFlagged).toEqual({ hit: 1, of: 2 });
+  expect(result.flags).toEqual([`${clean.id}: not_invoice`]);
 });
