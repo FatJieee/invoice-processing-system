@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { describe, expect, test, vi } from 'vitest';
-import { createDb } from './client.js';
+import { createDb, createPool } from './client.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -26,4 +26,24 @@ describe.skipIf(!url)('closing a PostgreSQL connection pool', () => {
       spy.mockRestore();
     }
   });
+});
+
+test('a connection the database drops while idle does not end the process', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const pool = createPool('postgres://user:secret@localhost:1/none');
+  expect(() => pool.emit('error', new Error('terminating connection, password secret'))).not.toThrow();
+  expect(log.mock.calls.flat().join(' ')).not.toContain('secret');
+  log.mockRestore();
+  await pool.end();
+});
+
+test('a bad address is refused without repeating it', () => {
+  let error: unknown;
+  try {
+    createPool('postgres://user:secret@[broken');
+  } catch (caught) {
+    error = caught;
+  }
+  expect((error as Error).message).toBe('DATABASE_URL is not a valid database address');
+  expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain('secret');
 });
