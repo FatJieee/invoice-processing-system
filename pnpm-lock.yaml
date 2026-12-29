@@ -113,6 +113,24 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
 
+  eval:
+    dependencies:
+      '@ips/api':
+        specifier: workspace:*
+        version: link:../apps/api
+      '@ips/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@ips/db':
+        specifier: workspace:*
+        version: link:../packages/db
+      '@ips/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
+      pdf-lib:
+        specifier: ^1.17.1
+        version: 1.17.1
+
   packages/core: {}
 
   packages/db:
