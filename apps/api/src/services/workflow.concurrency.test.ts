@@ -131,7 +131,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrent actions', () => {
       const second = await submitted(`race-${round}-b`, poNumber);
       const [a, b] = [await current(first), await current(second)];
       expect((await loadInvoice(t.db, first)).codes).toEqual([]);
-      await Promise.allSettled([approve(t.db, first, a, manager), approve(t.db, second, b, other)]);
+      const results = await Promise.allSettled([approve(t.db, first, a, manager), approve(t.db, second, b, other)]);
+      // The loser is told its invoice changed; a database error such as a deadlock would show here.
+      expect(failures(results)).toEqual(['version_conflict']);
       const statuses = [(await loadInvoice(t.db, first)).status, (await loadInvoice(t.db, second)).status];
       expect(statuses.sort()).toEqual(['approved', 'pending_approval']);
     }

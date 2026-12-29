@@ -91,7 +91,7 @@ export const ACTION: Record<string, string> = {
 
 /** Why the server refused a change, in words. */
 export const REFUSED: Record<string, string> = {
-  version_conflict: 'Someone else changed this invoice.',
+  version_conflict: 'This invoice has changed since you opened it.',
   status_changed: 'The status of this invoice has changed.',
   invalid_field: 'A value could not be read.',
   not_submittable: 'This invoice cannot be submitted yet.',

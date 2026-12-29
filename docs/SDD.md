@@ -235,12 +235,13 @@ Every write request carries `version`; the conditional update matches `id`, `ver
 The lock order is always **purchase order → invoice**, to avoid deadlocks:
 
 1. Read the invoice's `po_id` and `SELECT ... FOR UPDATE` that purchase order row.
-2. Lock the invoice row `FOR UPDATE`; confirm that `po_id` has not changed, the status is `pending_approval` and `version` matches.
+2. Lock the invoice row `FOR UPDATE`, in the same id-ordered statement as the other open invoices on that purchase order; confirm that `po_id` has not changed, the status is `pending_approval` and `version` matches.
 3. Confirm from the audit log that the actor did not upload, edit or submit it.
 4. Re-verify. Under READ COMMITTED, queries made after taking the lock see invoices that earlier transactions approved.
 5. If the result's `checks_hash` differs from what the manager saw: save the new result and commit, do not approve, and return 409 with the new anomalies.
 6. Require a non-empty reason when there are anomalies.
 7. Update to `approved`. A unique index conflict returns 409 "This invoice number has already been approved".
+8. Re-check the other open invoices on the purchase order (6.2).
 
 | Scenario | How it is guaranteed |
 |---|---|
