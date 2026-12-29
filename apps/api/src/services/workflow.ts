@@ -15,15 +15,24 @@ export async function loadRow(tx: Db, id: number): Promise<InvoiceRow> {
   return row;
 }
 
-/** Locks the invoice, and refuses unless it is still as the person saw it. */
+/**
+ * Locks the invoice, and refuses unless it is still as the person saw it. `samePo` locks
+ * the open invoices on its purchase order in the same statement, for a later re-check.
+ */
 export async function lockForAction(
   tx: Db,
   id: number,
   version: number,
   allowed: InvoiceRow['status'][],
+  { samePo = false } = {},
 ): Promise<InvoiceRow> {
   const seen = await loadRow(tx, id);
-  const rows = await lockInvoices(tx, { invoiceId: id, identities: [storedIdentity(seen)], poIds: [seen.poId] });
+  const rows = await lockInvoices(tx, {
+    invoiceId: id,
+    identities: [storedIdentity(seen)],
+    poIds: [seen.poId],
+    openOnPo: samePo ? seen.poId : null,
+  });
   const invoice = rows.find((row) => row.id === id)!;
   if (!allowed.includes(invoice.status)) throw new ActionError(409, 'status_changed');
   if (invoice.version !== version) throw new ActionError(409, 'version_conflict');

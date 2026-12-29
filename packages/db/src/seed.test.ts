@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
+import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
 import { verifyPassword } from './password.js';
 import { seed } from './seed.js';
 import { createTestDb } from './testing.js';
@@ -14,6 +14,8 @@ test('seeding twice creates no duplicates', async () => {
     expect(await t.db.select().from(supplierBankAccounts)).toHaveLength(3);
     expect(await t.db.select().from(purchaseOrders)).toHaveLength(3);
     expect(await t.db.select().from(poLines)).toHaveLength(4);
+    expect(await t.db.select().from(goodsReceipts)).toHaveLength(2);
+    expect(await t.db.select().from(goodsReceiptLines)).toHaveLength(3);
   } finally {
     await t.close();
   }

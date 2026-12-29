@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { listQuery, NO_FILTERS, onUnauthorized, send } from './api.js';
+import { download, listQuery, NO_FILTERS, onUnauthorized, send } from './api.js';
 
 const answer = (status: number, body?: unknown) =>
   vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));
@@ -39,4 +39,18 @@ test('a refusal gives its code and field, and a 401 is announced', async () => {
 test('a server that cannot be reached is a refusal, not a crash', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
   expect(await send('POST', '/api/x')).toEqual({ ok: false, status: 0, code: 'unreachable' });
+});
+
+test('a download with an expired session is announced, and nothing is saved', async () => {
+  vi.stubGlobal('fetch', answer(401, { code: 'unauthenticated' }));
+  const signedOut = vi.fn();
+  const stop = onUnauthorized(signedOut);
+  expect(await download('/api/invoices/export.csv', 'invoices.csv')).toMatchObject({ ok: false, status: 401 });
+  expect(signedOut).toHaveBeenCalledOnce();
+  stop();
+});
+
+test('a download from a server that cannot be reached is a refusal', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+  expect(await download('/api/invoices/export.csv', 'invoices.csv')).toEqual({ ok: false, status: 0, code: 'unreachable' });
 });

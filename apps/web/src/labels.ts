@@ -1,28 +1,4 @@
-export const STATUS: Record<string, string> = {
-  received: 'Received',
-  extracting: 'Extracting',
-  needs_review: 'Needs review',
-  ready: 'Ready',
-  pending_approval: 'Pending approval',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  discarded: 'Discarded',
-};
-
-export const ANOMALY: Record<string, string> = {
-  TOTAL_MISMATCH: 'Total does not add up',
-  LINE_TOTAL_MISMATCH: 'Line amount is wrong',
-  MISSING_FIELD: 'Field missing',
-  UNSUPPORTED_CURRENCY: 'Currency is not MYR',
-  SUPPLIER_UNKNOWN: 'Supplier not registered',
-  SUPPLIER_MISMATCH: 'Supplier differs from the PO',
-  PO_NOT_FOUND: 'Purchase order not found',
-  PO_LINE_UNMATCHED: 'Line is not on the PO',
-  QTY_MISMATCH: 'Quantity exceeds the PO',
-  PRICE_MISMATCH: 'Unit price differs from the PO',
-  DUPLICATE_INVOICE: 'Duplicate invoice number',
-  BANK_ACCOUNT_MISMATCH: 'Bank account not registered',
-};
+export { ANOMALY, STATUS } from '@ips/shared';
 
 export const BLOCKER: Record<string, string> = {
   SUPPLIER_UNMATCHED: 'The supplier is not registered',
@@ -64,6 +40,8 @@ const CHECK: Record<string, string> = {
   price: 'Unit price',
   duplicate: 'Duplicate invoice',
   bankAccount: 'Bank account',
+  received: 'Goods received',
+  poBalance: 'Purchase order balance',
 };
 
 export const notChecked = (checks: Record<string, string> | null): string[] =>
@@ -87,7 +65,7 @@ export const ACTION: Record<string, string> = {
 
 /** Why the server refused a change, in words. */
 export const REFUSED: Record<string, string> = {
-  version_conflict: 'Someone else changed this invoice.',
+  version_conflict: 'This invoice has changed since you opened it.',
   status_changed: 'The status of this invoice has changed.',
   invalid_field: 'A value could not be read.',
   not_submittable: 'This invoice cannot be submitted yet.',

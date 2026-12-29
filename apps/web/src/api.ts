@@ -36,6 +36,24 @@ export async function send<T>(method: 'POST' | 'PATCH', url: string, body?: unkn
   }
 }
 
+/** Saves a file from the API. Fetched first, so that a refusal is never saved as the file. */
+export async function download(url: string, filename: string): Promise<Sent<null>> {
+  try {
+    const response = await fetch(url);
+    announce(response.status);
+    if (!response.ok) return { ok: false, status: response.status, code: 'failed' };
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = filename;
+    link.click();
+    // Revoked later: some browsers start reading the file only after the click returns.
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    return { ok: true, data: null };
+  } catch {
+    return { ok: false, status: 0, code: 'unreachable' };
+  }
+}
+
 export type Filters = {
   status: string;
   supplierId: string;

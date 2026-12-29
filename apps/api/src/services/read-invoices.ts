@@ -61,7 +61,8 @@ function numberMatches(q: string) {
   );
 }
 
-function condition(db: Db, filters: ListFilters) {
+/** Which invoices the list shows; the export takes the same ones. */
+export function condition(db: Db, filters: ListFilters) {
   const anomaly = db
     .select({ id: invoiceAnomalies.id }).from(invoiceAnomalies).where(eq(invoiceAnomalies.invoiceId, invoices.id));
   return and(

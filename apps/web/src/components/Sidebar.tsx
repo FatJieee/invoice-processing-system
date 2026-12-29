@@ -35,15 +35,16 @@ function Count({ status, version }: { status: string; version: string }) {
 
 type Props = {
   user: SessionUser;
-  /** The status on screen, or null when an invoice is open. */
+  /** The status on screen, or null when something other than the list is open. */
   status: string | null;
+  statsOpen: boolean;
   /** Changes whenever the counts may have changed. */
   version: number;
   onStatus(status: string): void;
   onSignOut(): void;
 };
 
-export function Sidebar({ user, status, version, onStatus, onSignOut }: Props) {
+export function Sidebar({ user, status, statsOpen, version, onStatus, onSignOut }: Props) {
   // "All invoices" is watched while the system reads; the other counts follow it.
   const all = useResource<InvoiceList>(countUrl('', String(version)), busy).data;
   const key = `${version}-${useLast(all && reading(all)) ?? 0}`;
@@ -64,6 +65,10 @@ export function Sidebar({ user, status, version, onStatus, onSignOut }: Props) {
           {value ? <Count status={value} version={key} /> : <span className="count">{total ?? ''}</span>}
         </a>
       ))}
+      <a href="#/stats" className="report" aria-current={statsOpen ? 'page' : undefined}>
+        <Icon name="stats" />
+        <span>Statistics</span>
+      </a>
       <div className="who">
         <div className="me">
           <span className="avatar round">{initials(user.name)}</span>

@@ -77,7 +77,7 @@ test('an extraction with anomalies is announced with codes and a link only', asy
   const id = await extract([content(overcharged)]);
   expect(await queued()).toMatchObject([{
     eventKey: `anomaly:${id}`, type: 'anomaly', invoiceId: id, status: 'pending', attempts: 0,
-    body: `INV-000001 needs review: PRICE_MISMATCH\n${LINK}${id}`,
+    body: `INV-000001 needs review: PO_OVERBILLED, PRICE_MISMATCH\n${LINK}${id}`,
   }]);
 });
 

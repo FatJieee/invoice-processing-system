@@ -25,8 +25,8 @@ export function Summary({ invoice, suppliers, poLines, onEdit }: Props) {
     ['Bank account', invoice.bankAccounts.join(', ') || '—'],
   ];
   /** Marks a value that a problem is about. */
-  const flagged = (lineNo: number, code: string) =>
-    invoice.anomalies.some((a) => a.lineNo === lineNo && a.code === code) ? 'bad' : undefined;
+  const flagged = (lineNo: number, ...codes: string[]) =>
+    invoice.anomalies.some((a) => a.lineNo === lineNo && codes.includes(a.code)) ? 'bad' : undefined;
 
   return (
     <>
@@ -52,7 +52,7 @@ export function Summary({ invoice, suppliers, poLines, onEdit }: Props) {
                     <b>{line.description ?? '—'}</b>
                     <small>{line.itemCode ?? '—'}</small>
                   </td>
-                  <td className="num"><span className={flagged(line.lineNo, 'QTY_MISMATCH')}>{formatQty(line.quantityMilli)}</span></td>
+                  <td className="num"><span className={flagged(line.lineNo, 'QTY_MISMATCH', 'QTY_EXCEEDS_RECEIVED')}>{formatQty(line.quantityMilli)}</span></td>
                   <td className="num"><span className={flagged(line.lineNo, 'PRICE_MISMATCH')}>{money(line.unitPriceSen)}</span></td>
                   <td className="num"><span className={flagged(line.lineNo, 'LINE_TOTAL_MISMATCH')}>{money(line.lineTotalSen)}</span></td>
                   <td>

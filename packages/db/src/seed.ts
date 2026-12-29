@@ -1,7 +1,7 @@
 import { normalizeAccount, normalizePoNumber, normalizeSupplierName } from '@ips/core';
 import type { Db } from './client.js';
 import { hashPassword } from './password.js';
-import { poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
+import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
 import { SEED_SUPPLIERS } from './seed-data.js';
 
 export type SeedPasswords = { processor?: string; manager1?: string; manager2?: string };
@@ -62,12 +62,30 @@ export async function seed(db: Db, passwords: SeedPasswords = {}): Promise<void>
           .values(orderFields)
           .onConflictDoUpdate({ target: purchaseOrders.poNumber, set: orderFields })
           .returning();
+        const lineIds = new Map<string, number>();
         for (const [index, line] of order.lines.entries()) {
           const lineFields = { poId: po!.id, lineNo: index + 1, ...line };
-          await tx
+          const [saved] = await tx
             .insert(poLines)
             .values(lineFields)
-            .onConflictDoUpdate({ target: [poLines.poId, poLines.lineNo], set: lineFields });
+            .onConflictDoUpdate({ target: [poLines.poId, poLines.lineNo], set: lineFields })
+            .returning();
+          lineIds.set(line.itemCode, saved!.id);
+        }
+        for (const { lines, ...receipt } of order.receipts) {
+          const receiptFields = { ...receipt, poId: po!.id };
+          const [saved] = await tx
+            .insert(goodsReceipts)
+            .values(receiptFields)
+            .onConflictDoUpdate({ target: goodsReceipts.receiptNo, set: receiptFields })
+            .returning();
+          for (const { itemCode, quantityMilli } of lines) {
+            const lineFields = { receiptId: saved!.id, poLineId: lineIds.get(itemCode)!, quantityMilli };
+            await tx
+              .insert(goodsReceiptLines)
+              .values(lineFields)
+              .onConflictDoUpdate({ target: [goodsReceiptLines.receiptId, goodsReceiptLines.poLineId], set: lineFields });
+          }
         }
       }
     }

@@ -6,6 +6,7 @@ import { authRoutes } from './routes/auth.js';
 import { ingestRoutes } from './routes/ingest.js';
 import { invoiceRoutes } from './routes/invoices.js';
 import { referenceRoutes } from './routes/reference.js';
+import { reportRoutes } from './routes/reports.js';
 import { ActionError } from './services/errors.js';
 import { ConflictError } from './services/locks.js';
 import type { FileStorage } from './storage/local.js';
@@ -66,6 +67,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api', requireSession(deps.db, now));
   app.use('/api/invoices', invoiceRoutes(deps));
   app.use('/api', referenceRoutes(deps.db));
+  app.use('/api', reportRoutes(deps.db));
   if (deps.webDir) app.use(express.static(deps.webDir));
   app.use(onError);
   return app;

@@ -1,0 +1,15 @@
+{
+  "name": "@ips/eval",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ips/api": "workspace:*",
+    "@ips/core": "workspace:*",
+    "@ips/db": "workspace:*",
+    "@ips/shared": "workspace:*",
+    "pdf-lib": "^1.17.1"
+  }
+}

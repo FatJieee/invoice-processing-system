@@ -25,15 +25,23 @@ const goodRef: Reference = {
   po: {
     id: 10, supplierId: 1, supplierName: 'Acme Office Supplies Sdn Bhd',
     lines: [
-      { id: 101, itemCode: 'PAP-A4', description: 'A4 Paper 80gsm (Ream)', quantityMilli: 100_000, unitPriceSen: 1250 },
-      { id: 102, itemCode: 'TON-BK', description: 'Black Toner Cartridge', quantityMilli: 10_000, unitPriceSen: 18_000 },
+      { id: 101, itemCode: 'PAP-A4', description: 'A4 Paper 80gsm (Ream)', quantityMilli: 100_000, unitPriceSen: 1250, receivedMilli: 100_000, approvedMilli: 0 },
+      { id: 102, itemCode: 'TON-BK', description: 'Black Toner Cartridge', quantityMilli: 10_000, unitPriceSen: 18_000, receivedMilli: 10_000, approvedMilli: 0 },
     ],
+    subtotalSen: 305_000, approvedSen: 0,
   },
   isDuplicate: false,
 };
 
 const run = (invoice: Partial<InvoiceData> = {}, ref: Partial<Reference> = {}) =>
   verify({ ...goodInvoice, ...invoice }, { ...goodRef, ...ref });
+
+/** Plenty received and plenty of budget, for tests about one other rule. */
+const roomy: NonNullable<Reference['po']> = {
+  ...goodRef.po!,
+  subtotalSen: 1_000_000,
+  lines: goodRef.po!.lines.map((line) => ({ ...line, receivedMilli: 1_000_000 })),
+};
 
 const codes = (result: ReturnType<typeof run>) => result.anomalies.map((a) => a.code);
 
@@ -45,6 +53,7 @@ test('clean invoice is ready', () => {
   expect(result.checks).toEqual({
     total: 'pass', lineTotals: 'pass', po: 'pass', supplier: 'pass',
     quantity: 'pass', price: 'pass', duplicate: 'pass', bankAccount: 'pass',
+    received: 'pass', poBalance: 'pass',
   });
   expect(result.poLineIds).toEqual({ 1: 101, 2: 102 });
 });
@@ -59,7 +68,7 @@ describe('amounts', () => {
   });
 
   test('line total mismatch', () => {
-    const result = run({ lines: [{ ...paper, lineTotalSen: 125_100 }, toner], totalSen: 323_400 });
+    const result = run({ lines: [{ ...paper, lineTotalSen: 125_100 }, toner], totalSen: 323_400 }, { po: roomy });
     expect(result.anomalies).toEqual([
       { code: 'LINE_TOTAL_MISMATCH', lineNo: 1, expected: '125000', actual: '125100', diffValue: 100, diffUnit: 'sen' },
     ]);
@@ -69,7 +78,7 @@ describe('amounts', () => {
     [1251, 125_100, 323_400, 1],
     [1249, 124_900, 323_200, -1],
   ])('unit price %i differs from the PO', (unitPriceSen, lineTotal, total, diff) => {
-    const result = run({ lines: [{ ...paper, unitPriceSen, lineTotalSen: lineTotal }, toner], totalSen: total });
+    const result = run({ lines: [{ ...paper, unitPriceSen, lineTotalSen: lineTotal }, toner], totalSen: total }, { po: roomy });
     expect(result.anomalies).toEqual([
       { code: 'PRICE_MISMATCH', lineNo: 1, expected: '1250', actual: String(unitPriceSen), diffValue: diff, diffUnit: 'sen' },
     ]);
@@ -79,7 +88,7 @@ describe('amounts', () => {
 
 describe('quantities and PO lines', () => {
   test('quantity over PO', () => {
-    const result = run({ lines: [paper, { ...toner, quantityMilli: 11_000, lineTotalSen: 198_000 }], totalSen: 341_300 });
+    const result = run({ lines: [paper, { ...toner, quantityMilli: 11_000, lineTotalSen: 198_000 }], totalSen: 341_300 }, { po: roomy });
     expect(result.anomalies).toEqual([
       { code: 'QTY_MISMATCH', lineNo: 2, expected: '10000', actual: '11000', diffValue: 1000, diffUnit: 'qty_milli' },
     ]);
@@ -92,7 +101,7 @@ describe('quantities and PO lines', () => {
 
   test('same PO line split in two is added up', () => {
     const half = { ...toner, quantityMilli: 6000, lineTotalSen: 108_000 };
-    const result = run({ lines: [paper, half, { ...half, lineNo: 3 }], totalSen: 359_300 });
+    const result = run({ lines: [paper, half, { ...half, lineNo: 3 }], totalSen: 359_300 }, { po: roomy });
     expect(result.anomalies).toEqual([
       { code: 'QTY_MISMATCH', lineNo: 2, expected: '10000', actual: '12000', diffValue: 2000, diffUnit: 'qty_milli' },
     ]);
@@ -209,4 +218,71 @@ test('a price in another currency is not compared with the ringgit PO price', ()
   const result = run({ currency: 'USD' });
   expect(result.checks.price).toBe('not_checkable');
   expect(codes(result)).not.toContain('PRICE_MISMATCH');
+});
+
+type Po = NonNullable<Reference['po']>;
+/** The good purchase order with other totals: one change per line, then on the order itself. */
+const po = (paperTotals: Partial<Po['lines'][number]> = {}, order: Partial<Po> = {}): Po => ({
+  ...goodRef.po!,
+  lines: [{ ...goodRef.po!.lines[0]!, ...paperTotals }, goodRef.po!.lines[1]!],
+  ...order,
+});
+
+describe('goods received', () => {
+  const overReceived = (expected: string, actual: string) => ({
+    code: 'QTY_EXCEEDS_RECEIVED', lineNo: 1, expected, actual,
+    diffValue: Number(actual) - Number(expected), diffUnit: 'qty_milli',
+  });
+
+  test('billing more than has arrived', () => {
+    const result = run({}, { po: po({ receivedMilli: 99_000 }) });
+    expect(result.anomalies).toEqual([overReceived('99000', '100000')]);
+    expect(result.checks.received).toBe('fail');
+    expect(result.status).toBe('needs_review');
+    expect(result.blockers).toEqual([]);
+  });
+
+  test('what was approved before counts', () => {
+    const result = run({}, { po: po({ approvedMilli: 1 }) });
+    expect(result.anomalies).toEqual([overReceived('100000', '100001')]);
+  });
+
+  test('nothing received is zero, on every line', () => {
+    const order = po();
+    const none = { ...order, lines: order.lines.map((line) => ({ ...line, receivedMilli: 0 })) };
+    expect(codes(run({}, { po: none }))).toEqual(['QTY_EXCEEDS_RECEIVED', 'QTY_EXCEEDS_RECEIVED']);
+  });
+
+  test('two invoice lines for one PO line are added up', () => {
+    const half = { ...paper, quantityMilli: 60_000, lineTotalSen: 75_000 };
+    const result = run({ lines: [half, { ...half, lineNo: 2 }], totalSen: 168_300 });
+    expect(result.anomalies.filter((a) => a.code === 'QTY_EXCEEDS_RECEIVED')).toEqual([
+      overReceived('100000', '120000'),
+    ]);
+  });
+
+  test('could not check without a PO or with an unmatched line', () => {
+    expect(run({}, { po: null }).checks.received).toBe('not_checkable');
+    const unmatched = { ...paper, itemCode: 'NOPE', description: 'Something else' };
+    expect(run({ lines: [unmatched, toner] }).checks.received).toBe('not_checkable');
+  });
+});
+
+describe('purchase order balance', () => {
+  test('one sen over, counting what was approved before', () => {
+    const result = run({}, { po: po({}, { approvedSen: 1 }) });
+    expect(result.anomalies).toEqual([
+      { code: 'PO_OVERBILLED', lineNo: null, expected: '305000', actual: '305001', diffValue: 1, diffUnit: 'sen' },
+    ]);
+    expect(result.checks.poBalance).toBe('fail');
+    expect(result.blockers).toEqual([]);
+  });
+
+  test('could not check without a PO, a line amount, or ringgit', () => {
+    expect(run({}, { po: null }).checks.poBalance).toBe('not_checkable');
+    expect(run({ lines: [{ ...paper, lineTotalSen: null }, toner] }).checks.poBalance).toBe('not_checkable');
+    const foreign = run({ currency: 'USD' }, { po: po({}, { approvedSen: 1 }) });
+    expect(foreign.checks.poBalance).toBe('not_checkable');
+    expect(codes(foreign)).not.toContain('PO_OVERBILLED');
+  });
 });

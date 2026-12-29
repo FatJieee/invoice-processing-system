@@ -45,13 +45,34 @@ A manager cannot approve an invoice they uploaded, edited or submitted, which is
 `pnpm seed` creates only the users whose password is set; running it again with a new value changes that password.
 
 The local database (PGlite) can be open in one process at a time: stop `pnpm dev` before running
-`db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` first.
+`db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` and then `pnpm seed` first.
 
 ## Email intake and notifications
 
 Invoices can also arrive by email: n8n on this computer delivers each PDF attachment to the app, and a
 Telegram message is sent when an invoice needs a person. Both are off until set up; see
 [docs/email-intake-setup.md](docs/email-intake-setup.md).
+
+## Statistics and export
+
+The Statistics page shows, for the invoices that entered the system between two dates (Malaysian
+days), how many there were, the share with problems and the average model cost.
+
+"Export CSV" on the list downloads every invoice matching the current filters, one per row, without
+bank accounts.
+
+## Evaluation
+
+`pnpm eval` generates 60 made-up invoices with known answers, reads them with the model set in
+`.env`, and writes accuracy, problem detection and cost to `docs/evaluation/<model>.md`. It calls the
+real model and costs money: about US$0.20 on `deepseek-flash` and US$0.60 on `deepseek-v4-pro`
+(estimated, not yet measured).
+
+- `pnpm eval --limit 3` reads only three, to check the setup for very little. The report is shown, not
+  saved to `docs/`.
+- `pnpm eval --model deepseek-v4-pro` uses another model.
+
+Each run keeps its invoices, their ground truth and the model's raw answers in `data/eval/`.
 
 ## Looking at the local database
 
@@ -69,10 +90,14 @@ Upload the files in `data/samples` in order.
 | File | Expected result |
 |---|---|
 | `1-clean.pdf` | Ready |
-| `2-overcharge.pdf` | Unit price differs from the PO |
+| `2-overcharge.pdf` | Unit price differs from the PO; purchase order over-billed |
 | `3-wrong-account.pdf` | Bank account not registered |
 | `4-duplicate.pdf` | Duplicate invoice number |
 | `5-scan.pdf` | Needs review: no readable text (the model is not called) |
+| `6-not-received.pdf` | More billed than received |
+
+Approving `1-clean.pdf` uses up what was received on its purchase order, so the other invoices on
+that order are then flagged too.
 
 Invoice text is sent to the model provider. Use made-up data only; see [docs/SDD.md](docs/SDD.md) section 9.4.
 

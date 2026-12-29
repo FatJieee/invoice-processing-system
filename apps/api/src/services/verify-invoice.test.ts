@@ -1,6 +1,6 @@
-import { invoices, seed, suppliers } from '@ips/db';
+import { goodsReceiptLines, goodsReceipts, invoiceLines, invoices, poLines, seed, suppliers } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { auditOf, insertDeciders, insertExtracted, loadInvoice } from '../../test/invoice-data.js';
 import { verifyAndStore } from './verify-invoice.js';
@@ -74,7 +74,10 @@ test('an approved later invoice makes an earlier one a duplicate, and is itself 
   await t.db.update(invoices).set({ invoiceNumber: 'INV-1001', invoiceNumberNormalized: 'inv-1001' }).where(eq(invoices.id, first));
   await run(first);
 
-  expect((await loadInvoice(t.db, first)).codes).toEqual(['DUPLICATE_INVOICE']);
+  // The approved one also used up the goods received and the PO amount.
+  expect((await loadInvoice(t.db, first)).codes).toEqual([
+    'QTY_EXCEEDS_RECEIVED', 'QTY_EXCEEDS_RECEIVED', 'PO_OVERBILLED', 'DUPLICATE_INVOICE',
+  ]);
   expect(await loadInvoice(t.db, second)).toMatchObject({ status: 'approved', codes: [] });
 });
 
@@ -131,4 +134,64 @@ test.each(['approved', 'rejected'] as const)('a %s invoice keeps its status when
   await t.db.update(invoices).set({ status, ...(await insertDeciders(t.db)) }).where(eq(invoices.id, id));
   await run(id);
   expect((await loadInvoice(t.db, id)).status).toBe(status);
+});
+
+const OVER = ['QTY_EXCEEDS_RECEIVED', 'QTY_EXCEEDS_RECEIVED', 'PO_OVERBILLED'];
+const another = (change: Parameters<typeof insertExtracted>[1] = {}) =>
+  insertExtracted(t.db, { invoiceNumber: 'INV-2002', invoiceNumberNormalized: 'inv-2002', ...change });
+const approveDirectly = async (id: number) =>
+  t.db.update(invoices).set({ status: 'approved', ...(await insertDeciders(t.db)) }).where(eq(invoices.id, id));
+
+test('an approved invoice uses up what was received and the PO amount', async () => {
+  const first = await insertExtracted(t.db);
+  await run(first);
+  await approveDirectly(first);
+  const second = await another();
+  await run(second);
+  expect((await loadInvoice(t.db, second)).codes).toEqual(OVER);
+});
+
+test.each(['pending_approval', 'rejected', 'discarded'] as const)('a %s invoice does not count', async (status) => {
+  const first = await insertExtracted(t.db);
+  await run(first);
+  await t.db.update(invoices).set({ status }).where(eq(invoices.id, first));
+  const second = await another();
+  expect(await run(second)).toBe('ready');
+});
+
+test('an approved invoice on another PO does not count', async () => {
+  const first = await insertExtracted(t.db, { poNumber: 'PO-2026-0002' });
+  await run(first);
+  await approveDirectly(first);
+  const second = await another();
+  expect(await run(second)).toBe('ready');
+});
+
+test('receipts for one line add up', async () => {
+  const first = await insertExtracted(t.db);
+  await run(first);
+  await approveDirectly(first);
+  const paper = (await t.db.select().from(poLines).where(eq(poLines.itemCode, 'PAP-A4')))[0]!;
+  const [receipt] = await t.db
+    .insert(goodsReceipts)
+    .values({ receiptNo: 'GR-EXTRA', poId: paper.poId, receivedDate: '2026-04-02' })
+    .returning();
+  await t.db.insert(goodsReceiptLines).values({ receiptId: receipt!.id, poLineId: paper.id, quantityMilli: 100_000 });
+  const second = await another();
+  await run(second);
+  // Paper is covered again by the second receipt; toner and the amount are not.
+  expect((await loadInvoice(t.db, second)).codes).toEqual(['QTY_EXCEEDS_RECEIVED', 'PO_OVERBILLED']);
+});
+
+test('an approved line matched to no PO line counts in the amount only', async () => {
+  const first = await insertExtracted(t.db);
+  await run(first);
+  await approveDirectly(first);
+  await t.db
+    .update(invoiceLines)
+    .set({ poLineId: null })
+    .where(and(eq(invoiceLines.invoiceId, first), eq(invoiceLines.lineNo, 1)));
+  const second = await another();
+  await run(second);
+  expect((await loadInvoice(t.db, second)).codes).toEqual(['QTY_EXCEEDS_RECEIVED', 'PO_OVERBILLED']);
 });

@@ -1,6 +1,6 @@
 import type { InvoiceList, SessionUser, SupplierOption } from '@ips/shared';
 import { useEffect, useRef, useState } from 'react';
-import { inProgress, listQuery, NO_FILTERS, send, useResource, type Filters } from '../api.js';
+import { download, inProgress, listQuery, NO_FILTERS, send, useResource, type Filters } from '../api.js';
 import { Icon } from '../components/Icon.js';
 import { initials } from '../components/initials.js';
 import { formatMoney } from '../format.js';
@@ -57,6 +57,13 @@ export function List({ user, version, filters, page, onFilters, onPage, onIds, o
     />
   );
 
+  async function exportList() {
+    setMessage('');
+    // The filters as on screen: every page, not only this one.
+    const result = await download(`/api/invoices/export.csv?${listQuery(apiFilters(filters), 1)}`, 'invoices.csv');
+    if (!result.ok) setMessage('Export failed.');
+  }
+
   async function upload(input: HTMLInputElement) {
     const file = input.files?.[0];
     if (!file) return;
@@ -80,6 +87,9 @@ export function List({ user, version, filters, page, onFilters, onPage, onIds, o
         <h1>{filters.status ? STATUS[filters.status] : 'All invoices'}</h1>
         <span className="spacer" />
         <input ref={picker} type="file" accept="application/pdf" hidden onChange={(e) => void upload(e.target)} />
+        <button disabled={!data?.total} onClick={() => void exportList()}>
+          <Icon name="download" size={17} />Export CSV
+        </button>
         <button className="primary" disabled={uploading} onClick={() => picker.current?.click()}>
           <Icon name="upload" size={17} />Upload invoice
         </button>

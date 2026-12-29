@@ -14,11 +14,17 @@ const keyOf = (identity: Identity) => `${identity.supplierId}:${identity.number}
  * Takes every lock a change needs, in the one order used everywhere, so that two
  * transactions cannot deadlock: purchase orders, then invoice identities, then
  * invoice rows. Must be called inside a transaction, before anything is written.
- * Returns the invoice and every invoice sharing one of the identities, by id.
+ * Returns the invoice, every invoice sharing one of the identities and, with `openOnPo`,
+ * the open invoices on that purchase order, by id.
  */
 export async function lockInvoices(
   tx: Db,
-  options: { invoiceId: number; identities: (Identity | null)[]; poIds: (number | null | undefined)[] },
+  options: {
+    invoiceId: number;
+    identities: (Identity | null)[];
+    poIds: (number | null | undefined)[];
+    openOnPo?: number | null;
+  },
 ): Promise<InvoiceRow[]> {
   const poIds = [...new Set(options.poIds.filter((id): id is number => typeof id === 'number'))].sort((a, b) => a - b);
   if (poIds.length > 0) {
@@ -37,9 +43,13 @@ export async function lockInvoices(
   const sameIdentity = [...identities.values()].map((i) =>
     and(eq(invoices.supplierId, i.supplierId), eq(invoices.invoiceNumberNormalized, i.number)),
   );
+  // Received and extracting invoices are checked when extraction finishes.
+  const samePo = options.openOnPo
+    ? and(eq(invoices.poId, options.openOnPo), inArray(invoices.status, ['ready', 'needs_review', 'pending_approval']))
+    : undefined;
   return tx
     .select().from(invoices)
-    .where(or(eq(invoices.id, options.invoiceId), ...sameIdentity))
+    .where(or(eq(invoices.id, options.invoiceId), ...sameIdentity, samePo))
     .orderBy(asc(invoices.id))
     .for('update');
 }

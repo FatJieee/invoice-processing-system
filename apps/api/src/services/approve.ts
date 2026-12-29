@@ -18,7 +18,7 @@ export async function approve(db: Db, id: number, approval: Approval, actor: Act
   if (actor.role !== 'manager') throw new ActionError(403, 'forbidden');
   try {
     return await db.transaction(async (tx) => {
-      const invoice = await lockForAction(tx, id, approval.version, ['pending_approval']);
+      const invoice = await lockForAction(tx, id, approval.version, ['pending_approval'], { samePo: true });
       if ((await involvedUsers(tx, id)).includes(actor.id)) throw new ActionError(403, 'self_approval');
 
       await verifyAndStore(tx, id);
@@ -58,8 +58,8 @@ export async function approve(db: Db, id: number, approval: Approval, actor: Act
           },
         },
       );
-      // Others with this number are now duplicates of an approved invoice.
-      await verifyAndStore(tx, id);
+      // Others with this number are now duplicates, and others on its order have less left to bill.
+      await verifyAndStore(tx, id, { samePo: true });
       return { changed: false };
     });
   } catch (error) {

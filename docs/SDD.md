@@ -212,6 +212,8 @@ A pure function in `core`: it takes the invoice's current values and a snapshot 
 
 - Quantity: sum approved invoices + this one per po_line, and compare with the total received.
 - Amount: line amounts (before tax) of approved invoices + this one, compared with the purchase order's `subtotal_sen`.
+- A line with no goods receipt has received 0, so anything billed on it is reported.
+- After an approval, the other `ready`, `needs_review` and `pending_approval` invoices on that purchase order are checked again in the same transaction.
 
 ## 7. Status and concurrency
 
@@ -233,12 +235,13 @@ Every write request carries `version`; the conditional update matches `id`, `ver
 The lock order is always **purchase order → invoice**, to avoid deadlocks:
 
 1. Read the invoice's `po_id` and `SELECT ... FOR UPDATE` that purchase order row.
-2. Lock the invoice row `FOR UPDATE`; confirm that `po_id` has not changed, the status is `pending_approval` and `version` matches.
+2. Lock the invoice row `FOR UPDATE`, in the same id-ordered statement as the other open invoices on that purchase order; confirm that `po_id` has not changed, the status is `pending_approval` and `version` matches.
 3. Confirm from the audit log that the actor did not upload, edit or submit it.
 4. Re-verify. Under READ COMMITTED, queries made after taking the lock see invoices that earlier transactions approved.
 5. If the result's `checks_hash` differs from what the manager saw: save the new result and commit, do not approve, and return 409 with the new anomalies.
 6. Require a non-empty reason when there are anomalies.
 7. Update to `approved`. A unique index conflict returns 409 "This invoice number has already been approved".
+8. Re-check the other open invoices on the purchase order (6.2).
 
 | Scenario | How it is guaranteed |
 |---|---|
@@ -339,7 +342,7 @@ Tests do not call a real LLM, Telegram or Gmail. CI (GitHub Actions) runs type c
 - A script generates PDFs from at least 5 templates, together with the ground truth (field values and expected anomalies), with a fixed random seed.
 - A fixed 30% held-out set is set aside and not read while tuning the prompt.
 - Metrics are defined in PRD section 8; the report is summarized separately by tuning / held-out set and by model.
-- Run manually; needs a real API key.
+- Run manually with `pnpm eval`; needs a real API key. The generator is in `eval/`, reports in `docs/evaluation/`.
 
 ## 13. Deployment
 

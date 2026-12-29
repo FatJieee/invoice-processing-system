@@ -3,7 +3,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./config": "./src/config.ts",
+    "./llm/deepseek": "./src/llm/deepseek.ts",
+    "./llm/extractor": "./src/llm/extractor.ts",
+    "./llm/pricing": "./src/llm/pricing.ts",
+    "./llm/read": "./src/llm/read.ts",
+    "./pdf/inspect": "./src/pdf/inspect.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
