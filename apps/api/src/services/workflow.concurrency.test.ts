@@ -1,4 +1,6 @@
+import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders } from '@ips/db';
 import { createTestDb, type TestDb } from '@ips/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { editForm, userId } from '../../test/edit-form.js';
 import { insertExtracted, loadInvoice } from '../../test/invoice-data.js';
@@ -25,8 +27,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrent actions', () => {
   });
   afterAll(() => t.close());
 
-  async function checked(number = `n-${++sequence}`) {
-    const id = await insertExtracted(t.db, { invoiceNumber: number, invoiceNumberNormalized: number });
+  /** A copy of PO-2026-0001 with its lines received in full. */
+  async function orderCopy(poNumber: string) {
+    const [source] = await t.db.select().from(purchaseOrders).where(eq(purchaseOrders.poNumber, 'PO-2026-0001'));
+    const [po] = await t.db
+      .insert(purchaseOrders)
+      .values({ poNumber, supplierId: source!.supplierId, subtotalSen: source!.subtotalSen })
+      .returning();
+    const lines = await t.db.select().from(poLines).where(eq(poLines.poId, source!.id));
+    const [receipt] = await t.db
+      .insert(goodsReceipts)
+      .values({ receiptNo: `GR-${poNumber}`, poId: po!.id, receivedDate: '2026-04-01' })
+      .returning();
+    for (const { lineNo, itemCode, description, quantityMilli, unitPriceSen } of lines) {
+      const line = { lineNo, itemCode, description, quantityMilli, unitPriceSen };
+      const [copy] = await t.db.insert(poLines).values({ ...line, poId: po!.id }).returning();
+      await t.db
+        .insert(goodsReceiptLines)
+        .values({ receiptId: receipt!.id, poLineId: copy!.id, quantityMilli: line.quantityMilli });
+    }
+    return poNumber;
+  }
+
+  async function checked(number = `n-${++sequence}`, poNumber = 'PO-2026-0001') {
+    const id = await insertExtracted(t.db, { invoiceNumber: number, invoiceNumberNormalized: number, poNumber });
     await t.db.transaction((tx) => verifyAndStore(tx, id));
     return id;
   }
@@ -34,8 +58,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrent actions', () => {
     const { version, checksHash } = await loadInvoice(t.db, id);
     return { version, checksHash: checksHash! };
   };
-  async function submitted(number?: string) {
-    const id = await checked(number);
+  async function submitted(number?: string, poNumber?: string) {
+    const id = await checked(number, poNumber);
     await submit(t.db, id, (await current(id)).version, clerk);
     return id;
   }
@@ -61,7 +85,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrent actions', () => {
       const id = await submitted();
       const seen = await current(id);
       const results = await Promise.allSettled([
-        approve(t.db, id, seen, manager),
+        approve(t.db, id, { ...seen, reason: 'ok' }, manager),
         reject(t.db, id, seen.version, 'no', other),
         withdraw(t.db, id, seen.version, clerk),
       ]);
@@ -96,6 +120,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrent actions', () => {
       ]);
       // A conflict is a fair answer; a database error such as a deadlock is not.
       for (const code of failures(results)) expect(['version_conflict', 'reason_required']).toContain(code);
+    }
+  });
+
+  test('two invoices on one purchase order approved at once: one is approved', async () => {
+    for (let round = 0; round < 20; round++) {
+      // A purchase order of its own, so that earlier rounds have used none of it.
+      const poNumber = await orderCopy(`PO-RACE-${round}`);
+      const first = await submitted(`race-${round}-a`, poNumber);
+      const second = await submitted(`race-${round}-b`, poNumber);
+      const [a, b] = [await current(first), await current(second)];
+      expect((await loadInvoice(t.db, first)).codes).toEqual([]);
+      await Promise.allSettled([approve(t.db, first, a, manager), approve(t.db, second, b, other)]);
+      const statuses = [(await loadInvoice(t.db, first)).status, (await loadInvoice(t.db, second)).status];
+      expect(statuses.sort()).toEqual(['approved', 'pending_approval']);
     }
   });
 });

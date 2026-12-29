@@ -195,3 +195,28 @@ test('a submitted or approved invoice cannot be discarded', async () => {
   await approveAs(id, manager);
   await expect(discard(t.db, id, (await current(id)).version, 'no', manager)).rejects.toMatchObject({ code: 'status_changed' });
 });
+
+const numbered = (number: string) => ({ invoiceNumber: number, invoiceNumberNormalized: number });
+const OVER = ['QTY_EXCEEDS_RECEIVED', 'QTY_EXCEEDS_RECEIVED', 'PO_OVERBILLED'];
+
+test('an approval re-checks the other open invoices on the purchase order', async () => {
+  const first = await submitted(numbered('a'));
+  const second = await submitted(numbered('b'));
+  const third = await checked(numbered('c'));
+  const reading = await insertExtracted(t.db, numbered('d'));
+  const rejected = await submitted(numbered('e'));
+  await reject(t.db, rejected, (await current(rejected)).version, 'no', manager);
+  const seen = await current(second);
+
+  await approveAs(first, manager);
+
+  expect(await loadInvoice(t.db, second)).toMatchObject({ status: 'pending_approval', codes: OVER });
+  expect((await current(second)).version).toBeGreaterThan(seen.version);
+  await expect(approve(t.db, second, { ...seen, reason: 'ok' }, other)).rejects.toMatchObject({ code: 'version_conflict' });
+  expect(await loadInvoice(t.db, third)).toMatchObject({ status: 'needs_review', codes: OVER });
+  expect((await auditOf(t.db, third)).at(-1)).toMatchObject({
+    action: 'rechecked', actorId: null, before: { status: 'ready' }, after: { status: 'needs_review' },
+  });
+  expect(await loadInvoice(t.db, reading)).toMatchObject({ status: 'extracting', codes: [], checks: null });
+  expect(await loadInvoice(t.db, rejected)).toMatchObject({ status: 'rejected', codes: [] });
+});

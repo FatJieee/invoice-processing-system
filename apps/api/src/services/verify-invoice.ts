@@ -174,13 +174,15 @@ async function checkOne(tx: Db, invoice: InvoiceRow): Promise<InvoiceRow> {
 /**
  * Runs the checks and stores the result, then re-checks every other open invoice with the
  * same identity, now or before the change, so that duplicate flags follow the data.
+ * `samePo` also re-checks the open invoices on its purchase order, for when what has been
+ * billed against that order changes.
  * Must be called inside a transaction. A caller that changes identity fields takes
  * `lockInvoices` first and passes the identity the invoice had.
  */
 export async function verifyAndStore(
   tx: Db,
   invoiceId: number,
-  options: { previous?: Identity | null } = {},
+  options: { previous?: Identity | null; samePo?: boolean } = {},
 ): Promise<InvoiceRow['status']> {
   const [seen] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId));
   if (!seen) throw new Error(`Invoice ${invoiceId} not found`);
@@ -189,6 +191,7 @@ export async function verifyAndStore(
     invoiceId,
     identities: [await resolveIdentity(tx, seen), storedIdentity(seen), options.previous ?? null],
     poIds: [po?.id, seen.poId],
+    openOnPo: options.samePo ? po?.id : null,
   });
   const target = rows.find((row) => row.id === invoiceId)!;
   if (
