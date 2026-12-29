@@ -45,7 +45,7 @@ A manager cannot approve an invoice they uploaded, edited or submitted, which is
 `pnpm seed` creates only the users whose password is set; running it again with a new value changes that password.
 
 The local database (PGlite) can be open in one process at a time: stop `pnpm dev` before running
-`db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` first.
+`db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` and then `pnpm seed` first.
 
 ## Email intake and notifications
 
@@ -69,10 +69,14 @@ Upload the files in `data/samples` in order.
 | File | Expected result |
 |---|---|
 | `1-clean.pdf` | Ready |
-| `2-overcharge.pdf` | Unit price differs from the PO |
+| `2-overcharge.pdf` | Unit price differs from the PO; purchase order over-billed |
 | `3-wrong-account.pdf` | Bank account not registered |
 | `4-duplicate.pdf` | Duplicate invoice number |
 | `5-scan.pdf` | Needs review: no readable text (the model is not called) |
+| `6-not-received.pdf` | More billed than received |
+
+Approving `1-clean.pdf` uses up what was received on its purchase order, so the other invoices on
+that order are then flagged too.
 
 Invoice text is sent to the model provider. Use made-up data only; see [docs/SDD.md](docs/SDD.md) section 9.4.
 

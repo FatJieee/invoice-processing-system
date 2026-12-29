@@ -212,6 +212,8 @@ A pure function in `core`: it takes the invoice's current values and a snapshot 
 
 - Quantity: sum approved invoices + this one per po_line, and compare with the total received.
 - Amount: line amounts (before tax) of approved invoices + this one, compared with the purchase order's `subtotal_sen`.
+- A line with no goods receipt has received 0, so anything billed on it is reported.
+- After an approval, the other `ready`, `needs_review` and `pending_approval` invoices on that purchase order are checked again in the same transaction.
 
 ## 7. Status and concurrency
 
