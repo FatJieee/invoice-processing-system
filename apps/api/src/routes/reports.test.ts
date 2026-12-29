@@ -83,3 +83,50 @@ test.each(['', '?from=2026-12-01', '?from=2026-02-30&to=2026-03-01', '?from=2026
 test('needs a session', async () => {
   expect((await request(app).get('/api/stats?from=2026-12-01&to=2026-12-01')).status).toBe(401);
 });
+
+const download = async (query = '') => {
+  const response = await agent.get(`/api/invoices/export.csv${query}`);
+  return { response, rows: response.text.replace(/^\uFEFF/, '').split('\r\n').filter(Boolean) };
+};
+const HEADER =
+  'Invoice,Supplier,Supplier invoice number,PO number,Invoice date,Due date,Received,Status,Currency,Tax,Total,Problems,Decided by,Decision reason';
+
+test('exports one row per invoice, with names and Malaysian dates and no bank account', async () => {
+  const id = await insertExtracted(t.db, { ...at('2026-11-30T16:00:00Z'), totalSen: 1 });
+  await check(id);
+  const { response, rows } = await download();
+
+  expect(response.status).toBe(200);
+  expect(response.headers['content-type']).toBe('text/csv; charset=utf-8');
+  expect(response.headers['content-disposition']).toBe('attachment; filename="invoices.csv"');
+  expect(response.headers['cache-control']).toBe('private, no-store');
+  expect(rows).toEqual([
+    HEADER,
+    `INV-${String(id).padStart(6, '0')},Acme Office Supplies,INV-1001,po-2026-0001 ,03/04/2026,03/05/2026,01/12/2026,Needs review,MYR,183.00,0.01,Total does not add up,,`,
+  ]);
+  expect(response.text).not.toMatch(/5123/);
+});
+
+test('exports every page of the filtered list', async () => {
+  for (let i = 0; i < 25; i++) await insertExtracted(t.db, { invoiceNumber: `N-${i}`, invoiceNumberNormalized: `n-${i}` });
+  expect((await download('?page=2')).rows).toHaveLength(26);
+});
+
+test('follows the list filters, and shows discarded invoices only when asked', async () => {
+  const wrong = await insertExtracted(t.db, { invoiceNumber: 'AB-1', invoiceNumberNormalized: 'ab-1', totalSen: 1 });
+  await check(wrong);
+  await insertExtracted(t.db, { invoiceNumber: 'CD-2', invoiceNumberNormalized: 'cd-2', invoiceDate: '2026-06-01' });
+  await insertExtracted(t.db, { invoiceNumber: 'EF-3', invoiceNumberNormalized: 'ef-3', status: 'discarded' });
+  const numbers = async (query: string) => (await download(query)).rows.slice(1).map((row) => row.split(',')[2]);
+
+  expect(await numbers('')).toEqual(['CD-2', 'AB-1']);
+  expect(await numbers('?status=discarded')).toEqual(['EF-3']);
+  expect(await numbers('?anomalies=yes')).toEqual(['AB-1']);
+  expect(await numbers('?dateFrom=2026-05-01')).toEqual(['CD-2']);
+  expect(await numbers('?q=ab1')).toEqual(['AB-1']);
+  expect((await agent.get('/api/invoices/export.csv?status=nonsense')).status).toBe(400);
+});
+
+test('an export needs a session', async () => {
+  expect((await request(app).get('/api/invoices/export.csv')).status).toBe(401);
+});

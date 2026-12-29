@@ -12,6 +12,7 @@ import { ingest } from '../services/ingest.js';
 import { approve } from '../services/approve.js';
 import { discard, reject, submit, withdraw } from '../services/workflow.js';
 import { getHistory, getInvoice, listFilters, listInvoices } from '../services/read-invoices.js';
+import { exportCsv } from '../services/reports.js';
 import { parseId } from './params.js';
 
 const versioned = z.object({ version: z.number().int().positive() });
@@ -57,6 +58,23 @@ export function invoiceRoutes(deps: AppDeps): Router {
     }
     const page = Number(request.query.page);
     response.json(await listInvoices(deps.db, Number.isSafeInteger(page) && page > 0 ? page : 1, filters.data));
+  });
+
+  // Before '/:id', which would otherwise take the file name for an invoice number.
+  router.get('/export.csv', async (request, response) => {
+    const filters = listFilters.safeParse(request.query);
+    if (!filters.success) {
+      response.status(400).json({ code: 'bad_request' });
+      return;
+    }
+    const csv = await exportCsv(deps.db, filters.data);
+    response
+      .set({
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="invoices.csv"',
+        'Cache-Control': 'private, no-store',
+      })
+      .send(csv);
   });
 
   router.get('/:id', async (request, response) => {

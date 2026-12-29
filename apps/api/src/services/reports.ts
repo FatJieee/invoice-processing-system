@@ -1,6 +1,8 @@
-import { invoiceAnomalies, invoices, llmCalls, type Db } from '@ips/db';
-import type { Stats } from '@ips/shared';
-import { and, count, countDistinct, eq, exists, gte, isNotNull, lt, ne, sum } from 'drizzle-orm';
+import { invoiceAnomalies, invoices, llmCalls, users, type Db } from '@ips/db';
+import { ANOMALY, displayNo, STATUS, type Stats } from '@ips/shared';
+import { and, asc, count, countDistinct, desc, eq, exists, gte, inArray, isNotNull, lt, ne, sum } from 'drizzle-orm';
+import { toCsv, type Cell } from './csv.js';
+import { condition, type ListFilters } from './read-invoices.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Malaysia has no daylight saving, so a day always starts at this offset. */
@@ -34,4 +36,56 @@ export async function getStats(db: Db, from: string, to: string): Promise<Stats>
     // Sums of bigint columns come back as text, and as null when there is nothing to add.
     costMicroUsd: Number(cost!.total ?? 0),
   };
+}
+
+const HEADER = [
+  'Invoice', 'Supplier', 'Supplier invoice number', 'PO number', 'Invoice date', 'Due date', 'Received', 'Status',
+  'Currency', 'Tax', 'Total', 'Problems', 'Decided by', 'Decision reason',
+];
+
+const dayMonthYear = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : null);
+const MALAYSIAN_DATE = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: '2-digit', year: 'numeric',
+});
+const money = (sen: number | null): Cell => (sen === null ? null : { sen });
+
+/** Every invoice the list would show for these filters, not only one page. No bank accounts. */
+export async function exportCsv(db: Db, filters: ListFilters): Promise<string> {
+  const where = condition(db, filters);
+  const rows = await db
+    .select({ invoice: invoices, decider: users.name })
+    .from(invoices)
+    .leftJoin(users, eq(users.id, invoices.decidedBy))
+    .where(where)
+    .orderBy(desc(invoices.id));
+  // A subquery, so that the number of invoices does not run into the limit on query parameters.
+  const anomalies = await db
+    .select({ invoiceId: invoiceAnomalies.invoiceId, code: invoiceAnomalies.code })
+    .from(invoiceAnomalies)
+    .where(inArray(invoiceAnomalies.invoiceId, db.select({ id: invoices.id }).from(invoices).where(where)))
+    .orderBy(asc(invoiceAnomalies.id));
+  const problems = new Map<number, string[]>();
+  for (const { invoiceId, code } of anomalies) {
+    problems.set(invoiceId, [...(problems.get(invoiceId) ?? []), ANOMALY[code] ?? code]);
+  }
+
+  return toCsv([
+    HEADER,
+    ...rows.map(({ invoice, decider }): Cell[] => [
+      displayNo(invoice.id),
+      invoice.supplierNameRaw,
+      invoice.invoiceNumber,
+      invoice.poNumber,
+      dayMonthYear(invoice.invoiceDate),
+      dayMonthYear(invoice.dueDate),
+      MALAYSIAN_DATE.format(invoice.createdAt),
+      STATUS[invoice.status] ?? invoice.status,
+      invoice.currency,
+      money(invoice.taxSen),
+      money(invoice.totalSen),
+      problems.get(invoice.id)?.join('; ') ?? null,
+      decider,
+      invoice.decisionReason,
+    ]),
+  ]);
 }
