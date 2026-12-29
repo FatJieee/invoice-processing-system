@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { normalizePoNumber, normalizeSupplierName, verify, type Blocker, type InvoiceData, type Reference } from '@ips/core';
 import {
-  invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
+  goodsReceiptLines, goodsReceipts, invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
   supplierAliases, supplierBankAccounts, suppliers, type Db,
 } from '@ips/db';
-import { and, asc, eq, lt, ne, notInArray, or } from 'drizzle-orm';
+import { and, asc, eq, lt, ne, notInArray, or, sum } from 'drizzle-orm';
 import { writeAudit } from './audit.js';
 import { ConflictError, lockInvoices, type Identity, type InvoiceRow } from './locks.js';
 
@@ -21,16 +21,57 @@ export async function findSupplierId(tx: Db, name: string | null): Promise<numbe
   return byAlias?.id ?? null;
 }
 
-export async function loadPo(tx: Db, poNumber: string | null): Promise<Reference['po']> {
+/** A purchase order as ordered, without what has happened to it since. */
+export async function loadPo(tx: Db, poNumber: string | null) {
   if (!poNumber) return null;
   const [po] = await tx
-    .select({ id: purchaseOrders.id, supplierId: purchaseOrders.supplierId, supplierName: suppliers.name })
+    .select({
+      id: purchaseOrders.id, supplierId: purchaseOrders.supplierId, supplierName: suppliers.name,
+      subtotalSen: purchaseOrders.subtotalSen,
+    })
     .from(purchaseOrders)
     .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
     .where(eq(purchaseOrders.poNumber, normalizePoNumber(poNumber)));
   if (!po) return null;
   const lines = await tx.select().from(poLines).where(eq(poLines.poId, po.id)).orderBy(asc(poLines.lineNo));
   return { ...po, lines };
+}
+
+/** Adds what has arrived and what other invoices have already been approved to bill. */
+async function withTotals(
+  tx: Db,
+  po: Awaited<ReturnType<typeof loadPo>>,
+  invoiceId: number,
+): Promise<Reference['po']> {
+  if (!po) return null;
+  const received = await tx
+    .select({ poLineId: goodsReceiptLines.poLineId, total: sum(goodsReceiptLines.quantityMilli) })
+    .from(goodsReceiptLines)
+    .innerJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptLines.receiptId))
+    .where(eq(goodsReceipts.poId, po.id))
+    .groupBy(goodsReceiptLines.poLineId);
+  const approved = await tx
+    .select({
+      poLineId: invoiceLines.poLineId,
+      quantity: sum(invoiceLines.quantityMilli),
+      amount: sum(invoiceLines.lineTotalSen),
+    })
+    .from(invoiceLines)
+    .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+    .where(and(eq(invoices.poId, po.id), eq(invoices.status, 'approved'), ne(invoices.id, invoiceId)))
+    .groupBy(invoiceLines.poLineId);
+  // Sums of bigint columns come back as text.
+  const arrived = new Map(received.map((row) => [row.poLineId, Number(row.total)]));
+  const billed = new Map(approved.map((row) => [row.poLineId, Number(row.quantity)]));
+  return {
+    ...po,
+    approvedSen: approved.reduce((total, row) => total + Number(row.amount), 0),
+    lines: po.lines.map((line) => ({
+      ...line,
+      receivedMilli: arrived.get(line.id) ?? 0,
+      approvedMilli: billed.get(line.id) ?? 0,
+    })),
+  };
 }
 
 /** The identity an invoice will have once checked: a hand-picked supplier wins over the printed name. */
@@ -102,7 +143,7 @@ async function checkOne(tx: Db, invoice: InvoiceRow): Promise<InvoiceRow> {
     bankAccounts: invoice.bankAccounts,
     lines: lines.map((line) => ({ ...line, poLineId: line.poLineManual ? line.poLineId : null })),
   };
-  const result = verify(data, { supplier, po, isDuplicate: duplicate });
+  const result = verify(data, { supplier, po: await withTotals(tx, po, invoiceId), isDuplicate: duplicate });
 
   await tx.delete(invoiceAnomalies).where(eq(invoiceAnomalies.invoiceId, invoiceId));
   if (result.anomalies.length > 0) {

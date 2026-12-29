@@ -29,11 +29,23 @@ export type PoLine = {
   description: string;
   quantityMilli: number;
   unitPriceSen: number;
+  /** From goods receipts; nothing recorded means nothing arrived. */
+  receivedMilli: number;
+  /** Billed on this line by invoices already approved. */
+  approvedMilli: number;
 };
 
 export type Reference = {
   supplier: { id: number; bankAccounts: string[] } | null;
-  po: { id: number; supplierId: number; supplierName: string; lines: PoLine[] } | null;
+  po: {
+    id: number;
+    supplierId: number;
+    supplierName: string;
+    lines: PoLine[];
+    subtotalSen: number;
+    /** Line amounts, before tax, of invoices already approved against this order. */
+    approvedSen: number;
+  } | null;
   isDuplicate: boolean;
 };
 
@@ -47,6 +59,8 @@ export type AnomalyCode =
   | 'PO_NOT_FOUND'
   | 'PO_LINE_UNMATCHED'
   | 'QTY_MISMATCH'
+  | 'QTY_EXCEEDS_RECEIVED'
+  | 'PO_OVERBILLED'
   | 'PRICE_MISMATCH'
   | 'DUPLICATE_INVOICE'
   | 'BANK_ACCOUNT_MISMATCH';
@@ -83,7 +97,9 @@ export type CheckName =
   | 'quantity'
   | 'price'
   | 'duplicate'
-  | 'bankAccount';
+  | 'bankAccount'
+  | 'received'
+  | 'poBalance';
 
 export type CheckResult = 'pass' | 'fail' | 'not_checkable';
 

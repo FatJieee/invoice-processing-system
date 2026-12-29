@@ -46,6 +46,7 @@ export function verify(invoice: InvoiceData, ref: Reference): Verification {
   const checks: Record<CheckName, CheckResult> = {
     total: 'pass', lineTotals: 'pass', po: 'pass', supplier: 'pass',
     quantity: 'pass', price: 'pass', duplicate: 'pass', bankAccount: 'pass',
+    received: 'pass', poBalance: 'pass',
   };
 
   const report = (code: AnomalyCode, fields: Partial<Omit<Anomaly, 'code'>> = {}) =>
@@ -114,6 +115,7 @@ export function verify(invoice: InvoiceData, ref: Reference): Verification {
   if (!po || lines.length === 0) {
     mark('quantity', 'not_checkable');
     mark('price', 'not_checkable');
+    mark('received', 'not_checkable');
   }
   for (const line of lines) {
     const poLine = po ? matchPoLine(line, po.lines) : null;
@@ -122,11 +124,13 @@ export function verify(invoice: InvoiceData, ref: Reference): Verification {
     if (!poLine) {
       mark('quantity', 'not_checkable');
       mark('price', 'not_checkable');
+      mark('received', 'not_checkable');
       report('PO_LINE_UNMATCHED', { lineNo: line.lineNo, actual: line.itemCode ?? line.description });
       continue;
     }
     if (line.quantityMilli === null) {
       mark('quantity', 'not_checkable');
+      mark('received', 'not_checkable');
     } else {
       const entry = billed.get(poLine.id) ?? { poLine, quantityMilli: 0, lineNo: line.lineNo };
       entry.quantityMilli += line.quantityMilli;
@@ -143,6 +147,23 @@ export function verify(invoice: InvoiceData, ref: Reference): Verification {
     if (quantityMilli > poLine.quantityMilli) {
       mark('quantity', 'fail');
       differ('QTY_MISMATCH', 'qty_milli', poLine.quantityMilli, quantityMilli, lineNo);
+    }
+  }
+  for (const { poLine, quantityMilli, lineNo } of billed.values()) {
+    const total = poLine.approvedMilli + quantityMilli;
+    if (total > poLine.receivedMilli) {
+      mark('received', 'fail');
+      differ('QTY_EXCEEDS_RECEIVED', 'qty_milli', poLine.receivedMilli, total, lineNo);
+    }
+  }
+
+  if (!po || foreign || lines.length === 0 || lines.some((l) => l.lineTotalSen === null)) {
+    mark('poBalance', 'not_checkable');
+  } else {
+    const total = lines.reduce((sum, l) => sum + l.lineTotalSen!, po.approvedSen);
+    if (total > po.subtotalSen) {
+      mark('poBalance', 'fail');
+      differ('PO_OVERBILLED', 'sen', po.subtotalSen, total, null);
     }
   }
 
