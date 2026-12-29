@@ -19,6 +19,8 @@ export const ANOMALY: Record<string, string> = {
   PO_NOT_FOUND: 'Purchase order not found',
   PO_LINE_UNMATCHED: 'Line is not on the PO',
   QTY_MISMATCH: 'Quantity exceeds the PO',
+  QTY_EXCEEDS_RECEIVED: 'More billed than received',
+  PO_OVERBILLED: 'Purchase order over-billed',
   PRICE_MISMATCH: 'Unit price differs from the PO',
   DUPLICATE_INVOICE: 'Duplicate invoice number',
   BANK_ACCOUNT_MISMATCH: 'Bank account not registered',
@@ -64,6 +66,8 @@ const CHECK: Record<string, string> = {
   price: 'Unit price',
   duplicate: 'Duplicate invoice',
   bankAccount: 'Bank account',
+  received: 'Goods received',
+  poBalance: 'Purchase order balance',
 };
 
 export const notChecked = (checks: Record<string, string> | null): string[] =>

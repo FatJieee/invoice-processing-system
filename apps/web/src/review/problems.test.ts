@@ -55,3 +55,36 @@ test('checks that passed are kept apart from checks that could not run', () => {
   });
   expect(checkSummary(null)).toEqual({ passed: [], notChecked: [] });
 });
+
+test('billing more than was received shows both quantities', () => {
+  const card = problemCard(
+    anomaly({ code: 'QTY_EXCEEDS_RECEIVED', expected: '3000', actual: '5000', diffValue: 2000, diffUnit: 'qty_milli' }),
+    'MYR',
+  );
+  expect(card).toEqual({
+    title: 'More billed than received',
+    note: 'Line 1, 2 more than received',
+    expected: { heading: 'Received', value: '3' },
+    actual: { heading: 'Billed in total', value: '5' },
+  });
+});
+
+test('an over-billed purchase order shows its amount and the total billed', () => {
+  const card = problemCard(
+    anomaly({ code: 'PO_OVERBILLED', lineNo: null, expected: '305000', actual: '315000', diffValue: 10_000, diffUnit: 'sen' }),
+    'MYR',
+  );
+  expect(card).toEqual({
+    title: 'Purchase order over-billed',
+    note: 'RM 100.00 over the purchase order',
+    expected: { heading: 'Purchase order', value: 'RM 3,050.00' },
+    actual: { heading: 'Billed in total', value: 'RM 3,150.00' },
+  });
+});
+
+test('the received and balance checks have names', () => {
+  expect(checkSummary({ received: 'pass', poBalance: 'not_checkable' })).toEqual({
+    passed: ['Goods received'],
+    notChecked: ['Purchase order balance'],
+  });
+});

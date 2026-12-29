@@ -11,6 +11,8 @@ const FIELD: Record<string, string> = { invoiceDate: 'Invoice date', dueDate: 'D
 const HEADINGS: Partial<Record<Anomaly['code'], [string, string]>> = {
   PRICE_MISMATCH: ['Purchase order', 'Invoice'],
   QTY_MISMATCH: ['Purchase order', 'Invoice'],
+  QTY_EXCEEDS_RECEIVED: ['Received', 'Billed in total'],
+  PO_OVERBILLED: ['Purchase order', 'Billed in total'],
   LINE_TOTAL_MISMATCH: ['Calculated', 'Invoice'],
   TOTAL_MISMATCH: ['Calculated', 'Invoice'],
   BANK_ACCOUNT_MISMATCH: ['Registered account', 'Account on invoice'],
@@ -30,6 +32,8 @@ function difference({ code, diffValue }: Anomaly, currency: string | null): stri
   const size = Math.abs(diffValue);
   const way = diffValue > 0 ? 'more' : 'less';
   if (code === 'QTY_MISMATCH') return `${formatQty(size)} ${way} than ordered`;
+  if (code === 'QTY_EXCEEDS_RECEIVED') return `${formatQty(size)} more than received`;
+  if (code === 'PO_OVERBILLED') return `${formatMoney(size, currency)} over the purchase order`;
   return `${formatMoney(size, currency)} ${way}${code === 'PRICE_MISMATCH' ? ' each' : ''}`;
 }
 
@@ -51,6 +55,7 @@ export function problemCard(anomaly: Anomaly, currency: string | null): Problem 
 const PASSED: Record<string, string> = {
   lineTotals: 'Line amounts', total: 'Total', po: 'Purchase order', supplier: 'Supplier matches the PO',
   quantity: 'Quantity', price: 'Unit price', duplicate: 'Not a duplicate', bankAccount: 'Bank account',
+  received: 'Goods received', poBalance: 'Purchase order balance',
 };
 
 /** Failed checks are not here: each is already shown as a problem. */
