@@ -62,6 +62,31 @@ export const poLines = pgTable(
   ],
 );
 
+export const goodsReceipts = pgTable(
+  'goods_receipts',
+  {
+    id: id(),
+    receiptNo: text('receipt_no').notNull().unique(),
+    poId: bigint('po_id', { mode: 'number' }).notNull().references(() => purchaseOrders.id),
+    receivedDate: date('received_date').notNull(),
+  },
+  (t) => [index('goods_receipts_po').on(t.poId)],
+);
+
+export const goodsReceiptLines = pgTable(
+  'goods_receipt_lines',
+  {
+    id: id(),
+    receiptId: bigint('receipt_id', { mode: 'number' }).notNull().references(() => goodsReceipts.id),
+    poLineId: bigint('po_line_id', { mode: 'number' }).notNull().references(() => poLines.id),
+    quantityMilli: bigint('quantity_milli', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    unique().on(t.receiptId, t.poLineId),
+    check('goods_receipt_lines_positive', sql`${t.quantityMilli} > 0`),
+  ],
+);
+
 export const USER_ROLES = ['processor', 'manager'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
