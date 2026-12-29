@@ -22,3 +22,14 @@ test('a leading return is both disarmed and quoted', () => {
 test('a number is written as it is, negative or not', () => {
   expect(toCsv([[{ sen: -500 }, { sen: 123_450 }, 7]])).toBe(`${BOM}-5.00,1234.50,7\r\n`);
 });
+
+test.each(['0012345', '1234567890123456', '12-5', '3/4/2026', '1E5', '1.50', 'MAR-1', '1-Mar'])(
+  'keeps the identifier %s as text',
+  (text) => {
+    expect(toCsv([[{ text }]])).toBe(`\uFEFF'${text}\r\n`);
+  },
+);
+
+test.each(['INV-A-1001', 'PO-2026-0001', '12345', '0', 'BT-7781', '1.5'])('leaves the identifier %s alone', (text) => {
+  expect(toCsv([[{ text }]])).toBe(`\uFEFF${text}\r\n`);
+});

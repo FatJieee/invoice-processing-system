@@ -130,3 +130,15 @@ test('follows the list filters, and shows discarded invoices only when asked', a
 test('an export needs a session', async () => {
   expect((await request(app).get('/api/invoices/export.csv')).status).toBe(401);
 });
+
+test('keeps identifiers that a spreadsheet would rewrite', async () => {
+  await insertExtracted(t.db, { invoiceNumber: '0012345', invoiceNumberNormalized: '0012345', poNumber: '12-5' });
+  const cells = (await download()).rows[1]!.split(',');
+  expect(cells.slice(2, 4)).toEqual(["'0012345", "'12-5"]);
+});
+
+test('names each problem once, with how many there are', async () => {
+  const id = await insertExtracted(t.db, { invoiceDate: null, dueDate: null });
+  await check(id);
+  expect((await download()).rows[1]!.split(',')[11]).toBe('Field missing (2)');
+});

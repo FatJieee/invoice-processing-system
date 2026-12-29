@@ -64,18 +64,25 @@ export async function exportCsv(db: Db, filters: ListFilters): Promise<string> {
     .from(invoiceAnomalies)
     .where(inArray(invoiceAnomalies.invoiceId, db.select({ id: invoices.id }).from(invoices).where(where)))
     .orderBy(asc(invoiceAnomalies.id));
-  const problems = new Map<number, string[]>();
+  // How often each title applies to an invoice, in the order first reported.
+  const problems = new Map<number, Map<string, number>>();
   for (const { invoiceId, code } of anomalies) {
-    problems.set(invoiceId, [...(problems.get(invoiceId) ?? []), ANOMALY[code] ?? code]);
+    const title = ANOMALY[code] ?? code;
+    const titles = problems.get(invoiceId) ?? new Map<string, number>();
+    problems.set(invoiceId, titles.set(title, (titles.get(title) ?? 0) + 1));
   }
+  const listed = (invoiceId: number) => {
+    const titles = [...(problems.get(invoiceId) ?? [])];
+    return titles.length ? titles.map(([title, times]) => (times > 1 ? `${title} (${times})` : title)).join('; ') : null;
+  };
 
   return toCsv([
     HEADER,
     ...rows.map(({ invoice, decider }): Cell[] => [
       displayNo(invoice.id),
       invoice.supplierNameRaw,
-      invoice.invoiceNumber,
-      invoice.poNumber,
+      { text: invoice.invoiceNumber },
+      { text: invoice.poNumber },
       dayMonthYear(invoice.invoiceDate),
       dayMonthYear(invoice.dueDate),
       MALAYSIAN_DATE.format(invoice.createdAt),
@@ -83,7 +90,7 @@ export async function exportCsv(db: Db, filters: ListFilters): Promise<string> {
       invoice.currency,
       money(invoice.taxSen),
       money(invoice.totalSen),
-      problems.get(invoice.id)?.join('; ') ?? null,
+      listed(invoice.id),
       decider,
       invoice.decisionReason,
     ]),

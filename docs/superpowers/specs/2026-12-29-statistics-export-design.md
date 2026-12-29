@@ -39,7 +39,9 @@ Due date, Received, Status, Currency, Tax, Total, Problems, Decided by, Decision
 
 - No bank accounts.
 - Dates DD/MM/YYYY; amounts as plain numbers (1234.50) so that a spreadsheet can add them.
-- Problems holds the problem titles separated by "; ".
+- Problems holds the problem titles separated by "; ", each once, with a count when repeated.
+- A supplier invoice number or PO number that Excel would rewrite (leading zero, more than 15
+  digits, or looking like a date, exponent or decimal) is prefixed with `'`.
 - A text cell starting with `=`, `+`, `-`, `@`, a tab or a return is prefixed with `'`.
 - UTF-8 with a byte order mark, so that Excel reads it correctly. CRLF line ends, RFC 4180 quoting.
 - No row limit.
