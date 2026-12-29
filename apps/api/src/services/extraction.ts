@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { normalizeInvoiceNumber, type InvoiceData } from '@ips/core';
 import { invoiceLines, invoices, llmCalls, type Db } from '@ips/db';
-import { parseExtraction } from '@ips/shared';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import type { CallResult, InvoiceExtractor } from '../llm/extractor.js';
 import { costMicroUsd } from '../llm/pricing.js';
+import { readInvoice } from '../llm/read.js';
 import { inspectPdf } from '../pdf/inspect.js';
 import type { FileStorage } from '../storage/local.js';
 import { writeAudit } from './audit.js';
@@ -14,8 +14,6 @@ import { loadPo, resolveIdentity, verifyAndStore } from './verify-invoice.js';
 
 export const LEASE_MS = 5 * 60_000;
 const MAX_CLAIMS = 2;
-const TRANSPORT_DELAYS_MS = [1000, 4000, 16000];
-const MAX_BAD_OUTPUTS = 2;
 
 export type FailureReason =
   | 'no_text' | 'invalid_output' | 'llm_unavailable' | 'llm_rejected'
@@ -184,29 +182,19 @@ export async function runExtraction(deps: ExtractionDeps, claim: Claim): Promise
   // A page with no text would be read only in part, so the whole invoice goes to a person.
   if (pages.some((page) => page.trim() === '')) return await fail(deps, claim, 'no_text');
 
-  let transportFailures = 0;
-  let badOutputs = 0;
-  for (;;) {
-    if (!(await renewLease(deps, claim))) return;
-    const result = await deps.extractor.call(pages);
-
-    if (result.kind === 'error') {
-      await recordCall(deps, claim, result, 'transport_error');
-      console.error(`Invoice ${claim.id}: model call failed: ${result.message}`);
-      if (!result.retryable) return await fail(deps, claim, 'llm_rejected');
-      const delay = TRANSPORT_DELAYS_MS[transportFailures++];
-      if (delay === undefined) return await fail(deps, claim, 'llm_unavailable');
-      await deps.sleep(delay);
-      continue;
-    }
-
-    // Anything but a normal stop may be cut short, so it is not parsed at all.
-    const parsed = result.finishReason === 'stop' ? parseExtraction(result.content) : null;
-    await recordCall(deps, claim, result, parsed?.ok ? 'ok' : 'invalid_output');
-    if (parsed?.ok) {
-      const reason = !parsed.isInvoice ? 'not_invoice' : parsed.multiple ? 'multiple_invoices' : null;
-      return await save(deps, claim, parsed.data, reason);
-    }
-    if (++badOutputs >= MAX_BAD_OUTPUTS) return await fail(deps, claim, 'invalid_output');
+  const read = await readInvoice(deps.extractor, pages, {
+    sleep: deps.sleep,
+    beforeCall: () => renewLease(deps, claim),
+    async onCall(result, outcome) {
+      await recordCall(deps, claim, result, outcome);
+      if (result.kind === 'error') console.error(`Invoice ${claim.id}: model call failed: ${result.message}`);
+    },
+  });
+  if (!read.ok) {
+    if (read.reason !== 'abandoned') await fail(deps, claim, read.reason);
+    return;
   }
+  const { parsed } = read;
+  const reason = !parsed.isInvoice ? 'not_invoice' : parsed.multiple ? 'multiple_invoices' : null;
+  await save(deps, claim, parsed.data, reason);
 }
