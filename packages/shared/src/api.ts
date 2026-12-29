@@ -60,3 +60,13 @@ export type PurchaseOrderDetail = {
   poNumber: string;
   lines: { id: number; lineNo: number; itemCode: string; description: string }[];
 };
+
+/** Counts behind the statistics page; the page works out the rates. */
+export type Stats = {
+  invoices: number;
+  verified: number;
+  withProblems: number;
+  /** Invoices the model was called for, and what those calls cost. */
+  costedInvoices: number;
+  costMicroUsd: number;
+};
