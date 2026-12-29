@@ -53,6 +53,14 @@ Invoices can also arrive by email: n8n on this computer delivers each PDF attach
 Telegram message is sent when an invoice needs a person. Both are off until set up; see
 [docs/email-intake-setup.md](docs/email-intake-setup.md).
 
+## Statistics and export
+
+The Statistics page shows, for the invoices that entered the system between two dates (Malaysian
+days), how many there were, the share with problems and the average model cost.
+
+"Export CSV" on the list downloads every invoice matching the current filters, one per row, without
+bank accounts.
+
 ## Looking at the local database
 
 Stop `pnpm dev`, then run `pnpm db:studio` and open https://local.drizzle.studio. Money is stored in
