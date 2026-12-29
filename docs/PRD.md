@@ -358,7 +358,7 @@ Priority: **P0** without it the system cannot complete the core flow or cannot s
 | Local environment | Limited memory: no Docker, no local LLM |
 | LLM | Cloud API, model configurable |
 | n8n | Started locally with npx; only receives email and calls the backend; holds no business rules |
-| Deployment | Aim for free tiers; PDFs in private object storage |
+| Deployment | Aim for free tiers; PDFs kept privately, in the database when hosted |
 | Testing | Unit tests use a fake LLM; concurrency tests run against real PostgreSQL in GitHub Actions |
 | Security | Invoice content is untrusted; PDFs are access controlled; secrets stay out of the repository |
 
@@ -396,5 +396,5 @@ Scans do not call the LLM and are excluded from field and total accuracy **(prop
 |---|---|---|
 | Supplier names written inconsistently | Duplicate and account checks stop working | Alias matching; report an anomaly when unmatched |
 | Line descriptions do not match the purchase order | Many false positives | Match by item code first; allow manual linking |
-| Local files lost when the production host restarts | PDFs lost | Use object storage |
+| Local files lost when the production host restarts | PDFs lost | Keep PDFs in the database |
 | Sleep and quota limits of free tiers | Slow responses or interrupted tasks | Verify the limits in the SDD and design recovery |

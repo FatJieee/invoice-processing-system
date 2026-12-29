@@ -16,7 +16,7 @@ Browser (React) ──session cookie──>  Express 5, single process
                                      ├─ extraction worker
                                      └─ notification worker
                                           │
-                  PostgreSQL / PGlite ────┼─ PDF storage (local directory / R2)
+                  PostgreSQL / PGlite ────┼─ PDF storage (local directory / database)
                                           ├─ LLM API
                                           └─ Telegram
 ```
@@ -291,7 +291,7 @@ The content is built only from the system number, the anomaly codes and `APP_BAS
 
 ### 9.3 PDF storage and access
 
-- The storage interface has two implementations: a local directory (development) and Cloudflare R2 (production, private bucket).
+- The storage interface has two implementations: a local directory (development) and a database table (hosted, where no disk is kept).
 - Files can only be read through `GET /api/invoices/:id/file`, relayed by the backend after checking the session; no public or pre-signed links are issued.
 - Response headers: `Content-Type: application/pdf`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
 - The frontend renders with PDF.js and does not execute scripts inside the PDF.
@@ -350,11 +350,12 @@ Tests do not call a real LLM, Telegram or Gmail. CI (GitHub Actions) runs type c
 |---|---|---|
 | Application | Render free web service | Sleeps after 15 minutes without traffic, about 1 minute to wake; local disk is not kept ([Render docs](https://render.com/docs/free)) |
 | Database | Neon Free | 1 GB storage per project, 100 CU-hours per month, pauses after 5 idle minutes ([Neon plans](https://neon.com/docs/introduction/plans)) |
-| PDF | Cloudflare R2 | 10 GB free per month ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)); whether a payment method is required to enable it is to be verified |
+| PDF | A table in the same database | Shares the 1 GB; object storage was passed over because it needs a payment method |
 | LLM | Pay as you go | Not covered by free tiers; setting a spending limit in the console is recommended |
 
 - Render's free Postgres expires after 30 days, so Neon is used for the database.
 - While asleep, pending notifications and tasks stay in the database and continue after waking.
+- The steps are in `docs/deployment.md`.
 - Deployment runs migrations before starting; production account passwords are passed to the seed through environment variables and are not committed.
 
 ## 14. Delivery by phase

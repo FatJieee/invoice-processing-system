@@ -1,0 +1,45 @@
+# The hosted service. Secrets are typed into Render and are never written here.
+services:
+  - type: web
+    name: invoice-desk
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    healthCheckPath: /
+    # NODE_ENV=production would leave out the build tools, which the start also needs.
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @ips/web build
+    # Each step is safe to repeat: the free plan sleeps and starts often.
+    startCommand: pnpm db:migrate && pnpm seed && pnpm --filter @ips/api start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: STORAGE_DIR
+        value: db
+      # Proxies in front of the service; see docs/deployment.md.
+      - key: TRUST_PROXY
+        value: 1
+      - key: LLM_PROVIDER
+        value: deepseek
+      - key: LLM_BASE_URL
+        value: https://api.deepseek.com
+      - key: LLM_MODEL
+        value: deepseek-flash
+      - key: DATABASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: SEED_PROCESSOR_PASSWORD
+        sync: false
+      - key: SEED_MANAGER1_PASSWORD
+        sync: false
+      - key: SEED_MANAGER2_PASSWORD
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: INGEST_API_KEY
+        sync: false
