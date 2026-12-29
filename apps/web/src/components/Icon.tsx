@@ -13,6 +13,8 @@ const PATHS = {
   tick: 'M5 12l5 5 9-10',
   edit: 'M4 20h4L20 8l-4-4L4 16z',
   send: 'M4 12 20 4l-5 16-3-7z',
+  stats: 'M4 20h16 M7 20v-7 M12 20V5 M17 20v-10',
+  download: 'M12 4v12 M7 11l5 5 5-5 M4 20h16',
   undo: 'M9 7 4 12l5 5 M4 12h11a5 5 0 0 1 0 10',
 } as const;
 

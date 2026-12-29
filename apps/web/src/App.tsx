@@ -6,6 +6,7 @@ import { Sidebar } from './components/Sidebar.js';
 import { Login } from './pages/Login.js';
 import { Detail } from './pages/Detail.js';
 import { List } from './pages/List.js';
+import { Stats } from './pages/Stats.js';
 
 export function App() {
   const [hash, setHash] = useState(window.location.hash);
@@ -32,11 +33,13 @@ export function App() {
   if (!user) return <main><Login onSignedIn={signIn} /></main>;
 
   const id = /^#\/invoices\/(\d+)$/.exec(hash)?.[1];
+  const statsOpen = hash === '#/stats';
   return (
     <div className="shell">
       <Sidebar
         user={user}
-        status={id ? null : filters.status}
+        status={id || statsOpen ? null : filters.status}
+        statsOpen={statsOpen}
         version={version}
         onStatus={(status) => {
           setFilters((current) => ({ ...current, status }));
@@ -46,7 +49,9 @@ export function App() {
         onSignOut={() => void signOut()}
       />
       <main>
-        {id ? (
+        {statsOpen ? (
+          <Stats />
+        ) : id ? (
           <Detail
             key={id}
             id={id}
