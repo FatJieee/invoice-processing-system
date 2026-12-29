@@ -15,6 +15,7 @@
     "seed": "pnpm --filter @ips/db seed",
     "dev": "pnpm -r --parallel dev",
     "samples": "tsx scripts/make-sample-invoices.ts",
+    "eval": "tsx eval/src/main.ts",
     "n8n": "node scripts/n8n.mjs"
   },
   "devDependencies": {

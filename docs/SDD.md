@@ -342,7 +342,7 @@ Tests do not call a real LLM, Telegram or Gmail. CI (GitHub Actions) runs type c
 - A script generates PDFs from at least 5 templates, together with the ground truth (field values and expected anomalies), with a fixed random seed.
 - A fixed 30% held-out set is set aside and not read while tuning the prompt.
 - Metrics are defined in PRD section 8; the report is summarized separately by tuning / held-out set and by model.
-- Run manually; needs a real API key.
+- Run manually with `pnpm eval`; needs a real API key. The generator is in `eval/`, reports in `docs/evaluation/`.
 
 ## 13. Deployment
 

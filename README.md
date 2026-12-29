@@ -61,6 +61,18 @@ days), how many there were, the share with problems and the average model cost.
 "Export CSV" on the list downloads every invoice matching the current filters, one per row, without
 bank accounts.
 
+## Evaluation
+
+`pnpm eval` generates 60 made-up invoices with known answers, reads them with the model set in
+`.env`, and writes accuracy, problem detection and cost to `docs/evaluation/<model>.md`. It calls the
+real model and costs money: about US$0.20 on `deepseek-flash` and US$0.60 on `deepseek-v4-pro`
+(estimated, not yet measured).
+
+- `pnpm eval --limit 3` reads only three, to check the setup for very little. No report is saved.
+- `pnpm eval --model deepseek-v4-pro` uses another model.
+
+The model's raw answers are kept in `data/eval/`.
+
 ## Looking at the local database
 
 Stop `pnpm dev`, then run `pnpm db:studio` and open https://local.drizzle.studio. Money is stored in
