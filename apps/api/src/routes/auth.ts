@@ -23,7 +23,8 @@ export function authRoutes(deps: AppDeps, now: () => Date): Router {
       return;
     }
     const address = email.trim().toLowerCase();
-    const keys = [`account:${address}`, `ip:${request.ip}`] as const;
+    // Per account and address together: a limit on the account alone would let anyone lock its owner out.
+    const keys = [`account:${address}|${request.ip}`, `ip:${request.ip}`] as const;
     if (limiter.blocked(keys[0], ACCOUNT_LIMIT) || limiter.blocked(keys[1], ADDRESS_LIMIT)) {
       response.status(429).json({ code: 'too_many_attempts' });
       return;
@@ -49,6 +50,11 @@ export function authRoutes(deps: AppDeps, now: () => Date): Router {
     if (token) await endSession(deps.db, token);
     response.clearCookie(COOKIE, cookie);
     response.status(204).end();
+  });
+
+  // For checking, after a deploy, that the visitor's own address is seen (docs/deployment.md).
+  router.get('/address', requireSession(deps.db, now), (request, response) => {
+    response.json({ address: request.ip });
   });
 
   router.get('/me', requireSession(deps.db, now), (request, response) => {

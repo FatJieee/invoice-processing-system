@@ -32,3 +32,10 @@ test('an unknown key is an error', async () => {
 test.each(['../outside.pdf', 'pdf/../../x', '/etc/passwd', 'C:\\x'])('refuses the key %j', async (key) => {
   await expect(storage.put(key, bytes)).rejects.toThrow('Invalid storage key');
 });
+
+test('refuses a file that would fill the database, and keeps what it has', async () => {
+  const small = databaseStorage(t.db, 4000);
+  await expect(small.put('pdf/big.pdf', new Uint8Array(4000))).rejects.toMatchObject({ status: 507, code: 'storage_full' });
+  // A file already stored is still accepted, as it takes no more space.
+  await expect(small.put('pdf/a.pdf', bytes)).resolves.toBeUndefined();
+});

@@ -40,7 +40,10 @@ export function createPool(url: string): pg.Pool {
   const pool = new pg.Pool({ connectionString: url });
   // A hosted database drops idle connections when it sleeps. Unheard, this would end the process;
   // the pool opens a new connection for the next query.
-  pool.on('error', (error) => console.error('Database connection lost:', error.name));
+  const lost = (error: Error) => console.error('Database connection lost:', error.name);
+  pool.on('error', lost);
+  // The pool stops listening while a transaction holds a connection; the query itself still fails.
+  pool.on('connect', (client) => client.on('error', lost));
   return pool;
 }
 

@@ -18,9 +18,10 @@ services:
         value: 0.0.0.0
       - key: STORAGE_DIR
         value: db
-      # Proxies in front of the service; see docs/deployment.md.
+      # Proxies in front of the service. Asked for, not written here, because it is found by trying
+      # (docs/deployment.md) and a value in this file would be put back at every sync.
       - key: TRUST_PROXY
-        value: 1
+        sync: false
       - key: LLM_PROVIDER
         value: deepseek
       - key: LLM_BASE_URL

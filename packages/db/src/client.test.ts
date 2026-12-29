@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { describe, expect, test, vi } from 'vitest';
@@ -46,4 +47,15 @@ test('a bad address is refused without repeating it', () => {
   }
   expect((error as Error).message).toBe('DATABASE_URL is not a valid database address');
   expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain('secret');
+});
+
+test('a connection lost while a transaction holds it does not end the process', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const pool = createPool('postgres://user:secret@localhost:1/none');
+  // The pool stops listening to a client it has handed out; this is what is left.
+  const client = new EventEmitter();
+  pool.emit('connect', client as unknown as pg.PoolClient);
+  expect(() => client.emit('error', new Error('Connection terminated unexpectedly'))).not.toThrow();
+  log.mockRestore();
+  await pool.end();
 });

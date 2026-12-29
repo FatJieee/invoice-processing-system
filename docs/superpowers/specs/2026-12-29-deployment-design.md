@@ -26,8 +26,8 @@ The user chose the second because they do not want to add a card to Cloudflare.
   are not moved; the online system starts empty.
 - **Reachable.** The server listens on the address given by `HOST`; without it, only on the machine
   itself, as now.
-- **Behind a proxy.** The sign-in limit counts by the visitor's address, not the proxy's, so one
-  person's wrong passwords cannot lock everyone out.
+- **Behind a proxy.** The sign-in limit counts by the visitor's address, not the proxy's, and by
+  account and address together, so one person's wrong passwords cannot lock anyone else out.
 - **Database sleeps.** Neon drops idle connections when it pauses. The server must survive that and
   reconnect.
 - **Start.** Each start applies migrations, loads the sample suppliers, orders and receipts, sets the
@@ -47,7 +47,7 @@ provider. Passwords have at least 10 characters.
 - After 15 minutes without visitors the service sleeps; the next visit waits about a minute, and
   notifications wait until then. No pinging to keep it awake: that would use up the database's free
   compute.
-- 1 GB holds the data and the PDFs together. When it is full, uploads fail.
+- 1 GB holds the data and the PDFs together. Uploads are refused at 700 MB of PDFs.
 - No backups beyond what Neon's free plan gives. The data is made up.
 - Email intake: n8n stays on the user's machine and is pointed at the public address. A sleeping
   service may make its first delivery time out; this is checked when it is set up.

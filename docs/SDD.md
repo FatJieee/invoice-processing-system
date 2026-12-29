@@ -283,7 +283,7 @@ The content is built only from the system number, the anomaly codes and `APP_BAS
 
 ### 9.2 Identity and access
 
-- **Web users:** passwords are salted and hashed with Node's built-in `scrypt`; a random session token is kept in an HttpOnly, Secure, SameSite=Lax cookie and only its hash is stored in the database; write requests check Origin; failed sign-ins are rate limited by account and IP.
+- **Web users:** passwords are salted and hashed with Node's built-in `scrypt`; a random session token is kept in an HttpOnly, Secure, SameSite=Lax cookie and only its hash is stored in the database; write requests check Origin; failed sign-ins are rate limited by IP, and by account and IP together, so that a stranger cannot lock a user out.
 - **n8n:** a separate route `/api/ingest` that accepts only `Authorization: Bearer <INGEST_API_KEY>`, compared in constant time. This route does not read cookies, and no other route accepts this key.
 - Roles are checked in the backend on every endpoint.
 - Secrets are kept only in environment variables; logs record no keys, passwords, session tokens, full invoice text or bank accounts.

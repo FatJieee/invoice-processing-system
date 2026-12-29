@@ -11,6 +11,8 @@ const variables = new Map(
 const SECRETS = [
   'DATABASE_URL', 'LLM_API_KEY', 'SEED_PROCESSOR_PASSWORD', 'SEED_MANAGER1_PASSWORD', 'SEED_MANAGER2_PASSWORD',
   'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'INGEST_API_KEY',
+  // Not a secret, but found by trying: a value written here would be put back at every sync.
+  'TRUST_PROXY',
 ];
 
 test('every setting the server cannot start without is described', () => {
