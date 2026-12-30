@@ -25,7 +25,7 @@ Use made-up data only.
 | `DATABASE_URL` | the Neon connection string |
 | `LLM_API_KEY` | the model provider's key |
 | `SEED_PROCESSOR_PASSWORD`, `SEED_MANAGER1_PASSWORD`, `SEED_MANAGER2_PASSWORD` | the three passwords |
-| `TRUST_PROXY` | `1` to begin with; checked in step 3 |
+| `TRUST_PROXY` | `3`, the number that has worked on Render; checked in step 3 |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | optional; empty keeps notifications unsent |
 | `INGEST_API_KEY` | optional; at least 32 random characters turns email intake on |
 
@@ -42,7 +42,7 @@ the service's **Environment** page.
 3. Check that the server sees real visitors' addresses, which the sign-in limit depends on. While
    signed in, open `/api/auth/address` on the service, and compare it with your public address as a
    "what is my IP" site shows it.
-   - If they differ, raise `TRUST_PROXY` by one on the Environment page, let it redeploy and look again.
+   - If they differ (Render may have changed its setup), raise `TRUST_PROXY` by one on the Environment page, let it redeploy and look again.
    - Stop as soon as they match. A higher value than needed lets a visitor pretend to be someone else.
 
 ## If the deploy fails
