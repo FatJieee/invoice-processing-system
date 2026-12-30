@@ -65,8 +65,9 @@ bank accounts.
 
 `pnpm eval` generates 60 made-up invoices with known answers, reads them with the model set in
 `.env`, and writes accuracy, problem detection and cost to `docs/evaluation/<model>.md`. It calls the
-real model and costs money: about US$0.20 on `deepseek-flash` and US$0.60 on `deepseek-v4-pro`
-(estimated, not yet measured).
+real model and costs money: a full run on `deepseek-flash` came to about US$0.02 at peak prices, and
+`deepseek-v4-pro` is estimated at under US$0.10. The first report is in
+[docs/evaluation/deepseek-flash.md](docs/evaluation/deepseek-flash.md).
 
 - `pnpm eval --limit 3` reads only three, to check the setup for very little. The report is shown, not
   saved to `docs/`.
