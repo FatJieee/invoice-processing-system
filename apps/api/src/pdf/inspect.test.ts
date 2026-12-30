@@ -60,3 +60,8 @@ describe('accepted files', () => {
     expect(pdf.length).toBe(length);
   });
 });
+
+test('a small file holding a huge amount of text is refused', async () => {
+  const pdf = await makePdf([1, 2].map(() => Array.from({ length: 30 }, () => 'A'.repeat(2000))));
+  expect(await inspectPdf(pdf)).toEqual({ ok: false, reason: 'too_much_text' });
+});

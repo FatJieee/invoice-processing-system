@@ -30,6 +30,7 @@ export const REJECT: Record<string, string> = {
   encrypted: 'The PDF is password protected or encrypted.',
   damaged: 'The PDF is damaged.',
   too_many_pages: 'The PDF has more than 10 pages.',
+  too_much_text: 'The PDF holds too much text for an invoice.',
 };
 
 const CHECK: Record<string, string> = {
