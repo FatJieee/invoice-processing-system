@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizeAccount, normalizePoNumber, normalizeSupplierName, verify, type Blocker, type InvoiceData, type Reference } from '@ips/core';
+import { normalizePoNumber, normalizeSupplierName, uniqueAccounts, verify, type Blocker, type InvoiceData, type Reference } from '@ips/core';
 import {
   goodsReceiptLines, goodsReceipts, invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
   supplierAliases, supplierBankAccounts, suppliers, type Db,
@@ -112,12 +112,6 @@ export function blockersOf(invoice: Pick<InvoiceRow, 'checks' | 'failureReason'>
   return invoice.failureReason ? [...stored, 'NOT_REVIEWED'] : stored;
 }
 
-/** The accounts on the invoice now and those read from its PDF, each once. */
-function accountsToCheck({ bankAccounts, bankAccountsRead }: InvoiceRow): string[] {
-  const byNumber = new Map([...bankAccountsRead, ...bankAccounts].map((account) => [normalizeAccount(account), account]));
-  return [...byNumber.values()];
-}
-
 /** Checks one invoice whose row is already locked, and stores the result. */
 async function checkOne(tx: Db, invoice: InvoiceRow): Promise<InvoiceRow> {
   if (FINAL.has(invoice.status)) return invoice;
@@ -146,7 +140,8 @@ async function checkOne(tx: Db, invoice: InvoiceRow): Promise<InvoiceRow> {
     currency: invoice.currency,
     taxSen: invoice.taxSen,
     totalSen: invoice.totalSen,
-    bankAccounts: accountsToCheck(invoice),
+    // Those read from the PDF, and those on the invoice now.
+    bankAccounts: uniqueAccounts([...invoice.bankAccountsRead, ...invoice.bankAccounts]),
     lines: lines.map((line) => ({ ...line, poLineId: line.poLineManual ? line.poLineId : null })),
   };
   const result = verify(data, { supplier, po: await withTotals(tx, po, invoiceId), isDuplicate: duplicate });

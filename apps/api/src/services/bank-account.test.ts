@@ -76,3 +76,21 @@ test('removing an account that was read from the PDF does not remove the anomaly
   const refused = await manager.post(`/api/invoices/${invoice.id}/approve`).send(approval);
   expect(refused.body.code).toBe('reason_required');
 });
+
+test('an account printed on the PDF is checked even when the model leaves it out', async () => {
+  const invoice = await read([`Pay to: ${OTHER}`], []);
+  expect(codes(invoice)).toEqual(['BANK_ACCOUNT_MISMATCH']);
+  expect(invoice.status).toBe('needs_review');
+});
+
+test('an account the PDF does not print sends the invoice to a person', async () => {
+  const invoice = await read([`Pay to: ${OTHER}`], [REGISTERED]);
+  expect(invoice.status).toBe('needs_review');
+  expect(invoice.failureReason).toBe('account_not_printed');
+  expect(codes(invoice)).toEqual(['BANK_ACCOUNT_MISMATCH']);
+});
+
+test('a registered account printed on the PDF stays clean', async () => {
+  const invoice = await read([`Pay to: ${REGISTERED}`], [REGISTERED]);
+  expect(invoice).toMatchObject({ status: 'ready', failureReason: null, anomalies: [] });
+});

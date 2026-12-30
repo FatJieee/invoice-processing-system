@@ -18,6 +18,7 @@ export const FAILURE: Record<string, string> = {
   llm_rejected: 'The extraction service refused the request',
   not_invoice: 'This does not look like an invoice',
   multiple_invoices: 'The file holds more than one invoice',
+  account_not_printed: 'A bank account that was read is not printed on the PDF',
   interrupted: 'Processing was interrupted',
   file_unreadable: 'The stored file could not be read',
 };
