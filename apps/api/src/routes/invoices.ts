@@ -153,7 +153,12 @@ export function invoiceRoutes(deps: AppDeps): Router {
       return;
     }
     response
-      .set({ 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' })
+      .set({
+        'Content-Type': 'application/pdf',
+        'Cache-Control': 'private, no-store',
+        // The page policy would block the browser's own PDF viewer.
+        'Content-Security-Policy': "frame-ancestors 'none'",
+      })
       .send(Buffer.from(bytes));
   });
 

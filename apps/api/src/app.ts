@@ -2,6 +2,7 @@ import type { Db } from '@ips/db';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import multer from 'multer';
 import { checkOrigin, requireSession } from './auth/middleware.js';
+import { noStore, securityHeaders } from './headers.js';
 import { authRoutes } from './routes/auth.js';
 import { ingestRoutes } from './routes/ingest.js';
 import { invoiceRoutes } from './routes/invoices.js';
@@ -63,6 +64,8 @@ export function createApp(deps: AppDeps): Express {
   app.disable('x-powered-by');
   if (deps.trustProxy) app.set('trust proxy', deps.trustProxy);
   const now = deps.now ?? (() => new Date());
+  app.use(securityHeaders(deps.secureCookie ?? false));
+  app.use('/api', noStore);
   // Before the browser rules: n8n sends no Origin and has no session.
   app.use('/api/ingest', ingestRoutes(deps, now));
   app.use('/api', checkOrigin(deps.allowedOrigins ?? DEFAULT_ORIGINS), express.json({ limit: '256kb' }));
