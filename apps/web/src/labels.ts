@@ -18,6 +18,7 @@ export const FAILURE: Record<string, string> = {
   llm_rejected: 'The extraction service refused the request',
   not_invoice: 'This does not look like an invoice',
   multiple_invoices: 'The file holds more than one invoice',
+  account_not_printed: 'A bank account that was read is not printed on the PDF',
   interrupted: 'Processing was interrupted',
   file_unreadable: 'The stored file could not be read',
 };
@@ -29,6 +30,7 @@ export const REJECT: Record<string, string> = {
   encrypted: 'The PDF is password protected or encrypted.',
   damaged: 'The PDF is damaged.',
   too_many_pages: 'The PDF has more than 10 pages.',
+  too_much_text: 'The PDF holds too much text for an invoice.',
 };
 
 const CHECK: Record<string, string> = {

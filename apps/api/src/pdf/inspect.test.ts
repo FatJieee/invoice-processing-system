@@ -60,3 +60,16 @@ describe('accepted files', () => {
     expect(pdf.length).toBe(length);
   });
 });
+
+test('a small file holding a huge amount of text is refused', async () => {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  // 1pt type, so that all of it is on the page: text beyond the edge is not read.
+  for (let number = 0; number < 4; number++) {
+    const page = document.addPage([595, 842]);
+    for (let line = 0; line < 40; line++) page.drawText('A'.repeat(5000), { x: 0, y: 800 - line * 20, size: 1, font });
+  }
+  const pdf = await document.save();
+  expect(pdf.length).toBeLessThan(100_000);
+  expect(await inspectPdf(pdf)).toEqual({ ok: false, reason: 'too_much_text' });
+});

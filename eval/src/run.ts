@@ -2,7 +2,7 @@ import type { InvoiceExtractor } from '@ips/api/llm/extractor';
 import { costMicroUsd } from '@ips/api/llm/pricing';
 import { readInvoice } from '@ips/api/llm/read';
 import { inspectPdf } from '@ips/api/pdf/inspect';
-import { verify } from '@ips/core';
+import { accountsInText, isPrinted, uniqueAccounts, verify } from '@ips/core';
 import type { Case } from './cases.js';
 import type { Outcome } from './metrics.js';
 import { render } from './render.js';
@@ -68,8 +68,13 @@ export async function runEvaluation(cases: Case[], extractor: InvoiceExtractor, 
       if (read.ok) {
         const { data, reference } = referenceFor(read.parsed.data, testCase.world);
         outcome.data = data;
-        outcome.problems = verify(data, reference).anomalies.map(problemKey);
-        outcome.flagged = !read.parsed.isInvoice ? 'not_invoice' : read.parsed.multiple ? 'multiple_invoices' : null;
+        // As in the application, the accounts in the text are checked too.
+        const bankAccounts = uniqueAccounts([...accountsInText(inspection.pages), ...data.bankAccounts]);
+        outcome.problems = verify({ ...data, bankAccounts }, reference).anomalies.map(problemKey);
+        const invented = data.bankAccounts.some((account) => !isPrinted(account, inspection.pages));
+        outcome.flagged = !read.parsed.isInvoice
+          ? 'not_invoice'
+          : read.parsed.multiple ? 'multiple_invoices' : invented ? 'account_not_printed' : null;
       } else if (read.reason === 'llm_rejected') {
         if (!answered || AFFECTS_EVERY_INVOICE.test(lastError)) throw stop(lastError);
         outcome.failure = 'rejected';

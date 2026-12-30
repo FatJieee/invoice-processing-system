@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizePoNumber, normalizeSupplierName, verify, type Blocker, type InvoiceData, type Reference } from '@ips/core';
+import { normalizePoNumber, normalizeSupplierName, uniqueAccounts, verify, type Blocker, type InvoiceData, type Reference } from '@ips/core';
 import {
   goodsReceiptLines, goodsReceipts, invoiceAnomalies, invoiceLines, invoices, poLines, purchaseOrders,
   supplierAliases, supplierBankAccounts, suppliers, type Db,
@@ -140,7 +140,8 @@ async function checkOne(tx: Db, invoice: InvoiceRow): Promise<InvoiceRow> {
     currency: invoice.currency,
     taxSen: invoice.taxSen,
     totalSen: invoice.totalSen,
-    bankAccounts: invoice.bankAccounts,
+    // Those read from the PDF, and those on the invoice now.
+    bankAccounts: uniqueAccounts([...invoice.bankAccountsRead, ...invoice.bankAccounts]),
     lines: lines.map((line) => ({ ...line, poLineId: line.poLineManual ? line.poLineId : null })),
   };
   const result = verify(data, { supplier, po: await withTotals(tx, po, invoiceId), isDuplicate: duplicate });

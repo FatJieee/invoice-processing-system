@@ -30,7 +30,7 @@ export function report(model: string, date: Date, outcomes: Outcome[]): string {
 | False positives, by problem | ${share(metrics.falsePositiveByProblem)} |
 | False positives, by clean invoice | ${share(metrics.falsePositiveByInvoice)} |
 | Could not be read | ${metrics.unread.length} |
-| Sent to review as not an invoice, or several | ${share(metrics.wronglyFlagged)} |
+| Sent to review by the reading step | ${share(metrics.wronglyFlagged)} |
 | Average cost per invoice | ${cost === null ? 'No data' : `US$${(cost / 1_000_000).toFixed(6)}`} |
 | Tokens (cached input, other input, output) | ${metrics.tokens.cacheHit}, ${metrics.tokens.cacheMiss}, ${metrics.tokens.output} |`;
   });

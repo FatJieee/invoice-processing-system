@@ -66,7 +66,7 @@ const deps = (script: CallResult[]): ExtractionDeps => ({
   },
 });
 
-const uploadPdf = async (pages: (string[] | 'image-only')[] = [['Invoice']]) => {
+const uploadPdf = async (pages: (string[] | 'image-only')[] = [['Invoice', 'Pay to: Maybank 5123 4567 8901']]) => {
   const result = await ingest({ db: t.db, storage }, { bytes: await makePdf(pages), filename: 'a.pdf' });
   if (!result.ok) throw new Error(result.reason);
   return result.id;

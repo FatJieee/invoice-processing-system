@@ -106,7 +106,7 @@ Priority: **P0** without it the system cannot complete the core flow or cannot s
 **Acceptance criteria**
 1. Uploading a valid PDF creates an invoice in status `received` and starts extraction automatically.
 2. The file type is judged by content (not only by extension and MIME type); non-PDFs are rejected.
-3. Files over 10 MB or over 10 pages are rejected.
+3. Files over 10 MB, over 10 pages or with more than 100,000 characters of text are rejected.
 4. Damaged, encrypted or 0-byte files are rejected.
 5. A rejected file creates no invoice, and a clear reason is given.
 6. n8n sends each PDF attachment of an email to the backend separately; non-PDF attachments are ignored.
@@ -184,7 +184,7 @@ Priority: **P0** without it the system cannot complete the core flow or cannot s
 
 12. Invoice numbers are compared ignoring case and leading/trailing spaces.
 13. When there is a duplicate, the later invoice is kept and flagged; `rejected` and `discarded` invoices are not considered in the duplicate check.
-14. A supplier can have several registered bank accounts. If any account shown on the invoice is not among them, BANK_ACCOUNT_MISMATCH is produced **(proposed addition: extract and check every account)**; an invoice with no account is not an anomaly, and the screen shows "Account not checked".
+14. A supplier can have several registered bank accounts. If any account shown on the invoice is not among them, BANK_ACCOUNT_MISMATCH is produced **(proposed addition: extract and check every account)**; an invoice with no account is not an anomaly, and the screen shows "Account not checked". Accounts are also read from the PDF text by code, beside the words that usually introduce them, and are checked even if the model leaves them out or a person removes them. If the model reports an account that the PDF does not print, the invoice goes to a person.
 
 *Goods received and cumulative totals (phase 4)*
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { normalizeInvoiceNumber, type InvoiceData } from '@ips/core';
+import { accountsInText, isPrinted, normalizeInvoiceNumber, type InvoiceData } from '@ips/core';
 import { invoiceLines, invoices, llmCalls, type Db } from '@ips/db';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import type { CallResult, InvoiceExtractor } from '../llm/extractor.js';
@@ -17,7 +17,7 @@ const MAX_CLAIMS = 2;
 
 export type FailureReason =
   | 'no_text' | 'invalid_output' | 'llm_unavailable' | 'llm_rejected'
-  | 'not_invoice' | 'multiple_invoices' | 'interrupted' | 'file_unreadable';
+  | 'not_invoice' | 'multiple_invoices' | 'account_not_printed' | 'interrupted' | 'file_unreadable';
 
 export type Claim = { id: number; attemptToken: string };
 
@@ -122,6 +122,7 @@ async function save(
   deps: ExtractionDeps,
   claim: Claim,
   data: InvoiceData,
+  pages: string[],
   failureReason: FailureReason | null,
 ): Promise<void> {
   const invoiceNumberNormalized = data.invoiceNumber ? normalizeInvoiceNumber(data.invoiceNumber) : null;
@@ -144,6 +145,7 @@ async function save(
         taxSen: data.taxSen,
         totalSen: data.totalSen,
         bankAccounts: data.bankAccounts,
+        bankAccountsRead: [...data.bankAccounts, ...accountsInText(pages)],
         failureReason,
         attemptToken: null,
         leaseUntil: null,
@@ -195,6 +197,10 @@ export async function runExtraction(deps: ExtractionDeps, claim: Claim): Promise
     return;
   }
   const { parsed } = read;
-  const reason = !parsed.isInvoice ? 'not_invoice' : parsed.multiple ? 'multiple_invoices' : null;
-  await save(deps, claim, parsed.data, reason);
+  // The text of a PDF can ask the model to report another account than the one it shows.
+  const invented = parsed.data.bankAccounts.some((account) => !isPrinted(account, pages));
+  const reason = !parsed.isInvoice
+    ? 'not_invoice'
+    : parsed.multiple ? 'multiple_invoices' : invented ? 'account_not_printed' : null;
+  await save(deps, claim, parsed.data, pages, reason);
 }

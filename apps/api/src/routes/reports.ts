@@ -1,10 +1,11 @@
 import type { Db } from '@ips/db';
 import { Router } from 'express';
 import { z } from 'zod';
+import { calendarDate } from '../services/read-invoices.js';
 import { getStats } from '../services/reports.js';
 
 const range = z
-  .object({ from: z.iso.date(), to: z.iso.date() })
+  .object({ from: calendarDate, to: calendarDate })
   .refine(({ from, to }) => from <= to);
 
 export function reportRoutes(db: Db): Router {

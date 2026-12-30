@@ -6,7 +6,7 @@ import {
 import type { Case } from './cases.js';
 
 export type Failure = 'unusable_answer' | 'unavailable' | 'rejected';
-export type Flag = 'not_invoice' | 'multiple_invoices';
+export type Flag = 'not_invoice' | 'multiple_invoices' | 'account_not_printed';
 
 /** What happened to one case. `data` is null when the file was not read. */
 export type Outcome = {

@@ -1,7 +1,8 @@
 import { normalizeAccount, normalizePoNumber, normalizeSupplierName } from '@ips/core';
 import type { Db } from './client.js';
-import { hashPassword } from './password.js';
-import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
+import { hashPassword, verifyPassword } from './password.js';
+import { eq } from 'drizzle-orm';
+import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders, sessions, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
 import { SEED_SUPPLIERS } from './seed-data.js';
 
 export type SeedPasswords = { processor?: string; manager1?: string; manager2?: string };
@@ -20,6 +21,11 @@ async function seedUsers(db: Db, passwords: SeedPasswords): Promise<void> {
     if (!password) continue;
     if (password.length < MIN_PASSWORD) {
       throw new Error(`The password for ${key} must have at least ${MIN_PASSWORD} characters`);
+    }
+    // A changed password signs the account out everywhere; the same one, on a restart, does not.
+    const [known] = await db.select().from(users).where(eq(users.email, user.email));
+    if (known && !(await verifyPassword(password, known.passwordHash))) {
+      await db.delete(sessions).where(eq(sessions.userId, known.id));
     }
     const fields = { ...user, passwordHash: await hashPassword(password) };
     await db.insert(users).values(fields).onConflictDoUpdate({ target: users.email, set: fields });

@@ -61,7 +61,7 @@ const content = (text: string): CallResult => ({
   usage: { cacheHit: 0, cacheMiss: 1, output: 1 }, latencyMs: 1,
 });
 
-async function extract(script: CallResult[], pages: (string[] | 'image-only')[] = [['Invoice']]) {
+async function extract(script: CallResult[], pages: (string[] | 'image-only')[] = [['Invoice', 'Pay to: Maybank 5123 4567 8901']]) {
   const storage = localStorage(dir);
   const uploaded = await ingest({ db: t.db, storage }, { bytes: await makePdf(pages), filename: 'a.pdf' });
   if (!uploaded.ok) throw new Error(uploaded.reason);

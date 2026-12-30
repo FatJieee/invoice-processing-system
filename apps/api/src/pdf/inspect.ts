@@ -2,9 +2,11 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 export const MAX_PDF_PAGES = 10;
+/** All of the text goes to the model, and a small file can hold millions of characters. */
+export const MAX_PDF_CHARS = 100_000;
 const PARSE_TIMEOUT_MS = 15_000;
 
-export type RejectReason = 'empty' | 'too_large' | 'not_pdf' | 'encrypted' | 'damaged' | 'too_many_pages';
+export type RejectReason = 'empty' | 'too_large' | 'not_pdf' | 'encrypted' | 'damaged' | 'too_many_pages' | 'too_much_text';
 
 export type Inspection = { ok: true; pages: string[] } | { ok: false; reason: RejectReason };
 
@@ -44,12 +46,15 @@ export async function inspectPdf(bytes: Uint8Array): Promise<Inspection> {
     if (document.numPages > MAX_PDF_PAGES) return reject('too_many_pages');
 
     const pages: string[] = [];
+    let characters = 0;
     for (let number = 1; number <= document.numPages; number++) {
       const content = await (await document.getPage(number)).getTextContent();
       const pieces = content.items.flatMap((item) =>
         'str' in item && item.str.trim() ? [{ x: item.transform[4]!, y: item.transform[5]!, text: item.str }] : [],
       );
       pages.push(toLines(pieces));
+      characters += pages.at(-1)!.length;
+      if (characters > MAX_PDF_CHARS) return reject('too_much_text');
     }
     return pages.length === 0 ? reject('damaged') : { ok: true, pages };
   };
