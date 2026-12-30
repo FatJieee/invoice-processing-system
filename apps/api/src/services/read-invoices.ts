@@ -32,13 +32,18 @@ const summary = (row: Row, anomalyCount: number): InvoiceSummary => ({
 /** An empty value means the filter is not used. */
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
+/** PostgreSQL has no year 0, which the date pattern alone lets through. */
+export const calendarDate = z.iso.date().refine((date) => !date.startsWith('0000'));
+/** PostgreSQL text cannot hold a zero byte. */
+export const storableText = (max: number) => z.string().max(max).refine((text) => !text.includes('\u0000'));
+
 export const listFilters = z.object({
   status: optional(z.enum(INVOICE_STATUSES)),
   supplierId: optional(z.coerce.number().int().positive()),
-  dateFrom: optional(z.iso.date()),
-  dateTo: optional(z.iso.date()),
+  dateFrom: optional(calendarDate),
+  dateTo: optional(calendarDate),
   anomalies: optional(z.enum(['yes', 'no'])),
-  q: optional(z.string().max(100)),
+  q: optional(storableText(100)),
 });
 export type ListFilters = z.infer<typeof listFilters>;
 

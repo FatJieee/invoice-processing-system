@@ -11,13 +11,13 @@ import { editInvoice } from '../services/edit.js';
 import { ingest } from '../services/ingest.js';
 import { approve } from '../services/approve.js';
 import { discard, reject, submit, withdraw } from '../services/workflow.js';
-import { getHistory, getInvoice, listFilters, listInvoices } from '../services/read-invoices.js';
+import { getHistory, getInvoice, listFilters, listInvoices, storableText } from '../services/read-invoices.js';
 import { exportCsv } from '../services/reports.js';
 import { parseId } from './params.js';
 
 const versioned = z.object({ version: z.number().int().positive() });
-const rejection = versioned.extend({ reason: z.string().max(1000) });
-const approval = versioned.extend({ checksHash: z.string().max(100), reason: z.string().max(1000).optional() });
+const rejection = versioned.extend({ reason: storableText(1000) });
+const approval = versioned.extend({ checksHash: z.string().max(100), reason: storableText(1000).optional() });
 
 /** The body in the expected shape, or null after answering 400. */
 function body<T>(schema: z.ZodType<T>, request: Request, response: Response): T | null {
