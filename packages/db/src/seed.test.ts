@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders, supplierAliases, supplierBankAccounts, suppliers, users } from './schema.js';
+import { goodsReceiptLines, goodsReceipts, poLines, purchaseOrders, supplierAliases, sessions, supplierBankAccounts, suppliers, users } from './schema.js';
 import { verifyPassword } from './password.js';
 import { seed } from './seed.js';
 import { createTestDb } from './testing.js';
@@ -51,4 +51,21 @@ test('creates no user without a password, and refuses a short one', async () => 
   } finally {
     await t.close();
   }
+});
+
+test('a new password ends the sessions of that user, and only of that user', async () => {
+  const t = await createTestDb();
+  await seed(t.db, { processor: 'first-password', manager1: 'first-password' });
+  const all = await t.db.select().from(users);
+  await t.db.insert(sessions).values(
+    all.map((user) => ({ tokenHash: user.email, userId: user.id, expiresAt: new Date('2030-01-01') })),
+  );
+
+  // The same passwords again, as on every start of the hosted service.
+  await seed(t.db, { processor: 'first-password', manager1: 'first-password' });
+  expect(await t.db.select().from(sessions)).toHaveLength(2);
+
+  await seed(t.db, { processor: 'first-password', manager1: 'second-password' });
+  expect((await t.db.select().from(sessions)).map((s) => s.tokenHash)).toEqual(['processor@example.test']);
+  await t.close();
 });
