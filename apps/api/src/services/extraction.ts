@@ -144,6 +144,7 @@ async function save(
         taxSen: data.taxSen,
         totalSen: data.totalSen,
         bankAccounts: data.bankAccounts,
+        bankAccountsRead: data.bankAccounts,
         failureReason,
         attemptToken: null,
         leaseUntil: null,

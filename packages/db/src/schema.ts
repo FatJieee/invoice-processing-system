@@ -146,6 +146,8 @@ export const invoices = pgTable(
     taxSen: bigint('tax_sen', { mode: 'number' }),
     totalSen: bigint('total_sen', { mode: 'number' }),
     bankAccounts: text('bank_accounts').array().notNull().default(sql`'{}'::text[]`),
+    /** What was read from the PDF. Edits never change it, so removing an account does not clear its check. */
+    bankAccountsRead: text('bank_accounts_read').array().notNull().default(sql`'{}'::text[]`),
 
     supplierManual: boolean('supplier_manual').notNull().default(false),
 
