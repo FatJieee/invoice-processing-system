@@ -68,7 +68,7 @@ Conventions: primary keys are auto-increment `bigint`; times are `timestamptz` (
 |---|---|
 | State | status, version, checks (jsonb), checks_hash |
 | Origin | source (web/email), source_key, uploaded_by, original_filename, file_key, file_sha256, file_size |
-| Extracted values | supplier_name_raw, supplier_id, invoice_number, invoice_number_normalized, po_number, po_id, invoice_date, due_date, currency, tax_sen, total_sen, bank_accounts (text[]) |
+| Extracted values | supplier_name_raw, supplier_id, invoice_number, invoice_number_normalized, po_number, po_id, invoice_date, due_date, currency, tax_sen, total_sen, bank_accounts (text[]), bank_accounts_read (text[], what the PDF showed; edits never change it) |
 | Processing | attempt_token, lease_until, extraction_attempts, failure_reason |
 | Approval | submitted_by, submission_seq, decided_by, decided_at, decision_reason |
 
@@ -109,7 +109,7 @@ Constraints and indexes:
 All sources go through the same function:
 
 1. Limit the size to 10 MB; check the `%PDF` header.
-2. Parse with `pdfjs-dist` (script execution disabled, with a timeout): reject if encrypted, damaged or over 10 pages.
+2. Parse with `pdfjs-dist` (script execution disabled, with a timeout): reject if encrypted, damaged, over 10 pages or over 100,000 characters of text.
 3. Compute SHA-256 and write to storage as `pdf/<sha256>.pdf`. Storage is content-addressed, so writing again is harmless, and a failed database insert only leaves an unreferenced file.
 4. Insert the invoice (`received`) and the audit log entry, then wake the worker.
 
@@ -277,13 +277,14 @@ The content is built only from the system number, the anomaly codes and `APP_BAS
 | Decisions are made in code | Status, anomalies and approval never read a judgment from the LLM |
 | Instructions separated from data | The system instruction states that the invoice text is only data to extract from; the text goes in a separate message block |
 | Output is re-validated | Schema, format parsing, length limits |
+| Accounts are not left to the model | Code reads them from the PDF text as well; a reported account that is not printed sends the invoice to a person |
 | Display and export | React escapes by default, no links are rendered; CSV is protected against formula injection; Telegram carries no invoice text |
 
-**Remaining risk:** a PDF can contain text invisible to the eye, making extracted values differ from what the page shows. Mitigations: extract every account, side-by-side comparison on the review screen, and such samples in the evaluation set. It cannot be fully ruled out.
+**Remaining risk:** a PDF can contain text invisible to the eye, making extracted values differ from what the page shows. Mitigations: extract every account, side-by-side comparison on the review screen, and such samples in the evaluation set. It cannot be fully ruled out. The code finds only accounts of 10 to 17 digits beside words such as "account", "bank" or "pay"; one presented some other way relies on the model and the reviewer.
 
 ### 9.2 Identity and access
 
-- **Web users:** passwords are salted and hashed with Node's built-in `scrypt`; a random session token is kept in an HttpOnly, Secure, SameSite=Lax cookie and only its hash is stored in the database; write requests check Origin; failed sign-ins are rate limited by IP, and by account and IP together, so that a stranger cannot lock a user out.
+- **Web users:** passwords are salted and hashed with Node's built-in `scrypt`; a random session token is kept in an HttpOnly, Secure, SameSite=Lax cookie and only its hash is stored in the database; write requests check Origin; failed sign-ins are rate limited by IP, and by account and IP together, so that a stranger cannot lock a user out. Changing a password ends that user's sessions.
 - **n8n:** a separate route `/api/ingest` that accepts only `Authorization: Bearer <INGEST_API_KEY>`, compared in constant time. This route does not read cookies, and no other route accepts this key.
 - Roles are checked in the backend on every endpoint.
 - Secrets are kept only in environment variables; logs record no keys, passwords, session tokens, full invoice text or bank accounts.
@@ -293,7 +294,8 @@ The content is built only from the system number, the anomaly codes and `APP_BAS
 
 - The storage interface has two implementations: a local directory (development) and a database table (hosted, where no disk is kept).
 - Files can only be read through `GET /api/invoices/:id/file`, relayed by the backend after checking the session; no public or pre-signed links are issued.
-- Response headers: `Content-Type: application/pdf`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
+- Response headers: `Content-Type: application/pdf`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, `Content-Security-Policy: frame-ancestors 'none'`.
+- Every other response carries a content security policy that allows only the site's own files, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and, over HTTPS, `Strict-Transport-Security`. API responses are `no-store`.
 - The frontend renders with PDF.js and does not execute scripts inside the PDF.
 
 ### 9.4 Data sent to the LLM

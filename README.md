@@ -42,7 +42,7 @@ Open the address Vite prints (usually http://127.0.0.1:5173) and sign in:
 | `manager2@example.test` | Also approves and rejects | `SEED_MANAGER2_PASSWORD` |
 
 A manager cannot approve an invoice they uploaded, edited or submitted, which is why there are two.
-`pnpm seed` creates only the users whose password is set; running it again with a new value changes that password.
+`pnpm seed` creates only the users whose password is set; running it again with a new value changes that password. A changed password also signs that user out.
 
 The local database (PGlite) can be open in one process at a time: stop `pnpm dev` before running
 `db:migrate` or `seed` again. After pulling new code, run `pnpm db:migrate` and then `pnpm seed` first.
