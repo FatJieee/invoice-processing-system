@@ -1,19 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { checkKey } from './key.js';
 
 export interface FileStorage {
   put(key: string, bytes: Uint8Array): Promise<void>;
   get(key: string): Promise<Uint8Array>;
 }
 
-const SAFE_KEY = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_.-]+)*$/;
-
 export function localStorage(dir: string): FileStorage {
-  const resolve = (key: string) => {
-    if (!SAFE_KEY.test(key) || key.includes('..')) throw new Error('Invalid storage key');
-    return path.join(dir, key);
-  };
+  const resolve = (key: string) => path.join(dir, checkKey(key));
   const exists = (file: string) => access(file).then(() => true, () => false);
 
   return {

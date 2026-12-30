@@ -73,7 +73,7 @@ export function List({ user, version, filters, page, onFilters, onPage, onIds, o
     body.append('file', file);
     const result = await send<{ displayNo: string }>('POST', '/api/invoices', body);
     if (result.ok) setMessage(`Uploaded as ${result.data.displayNo}.`);
-    else setMessage(result.code === 'unreachable' ? 'Upload failed. Is the server running?' : (REJECT[result.code] ?? 'Upload failed.'));
+    else setMessage(result.code === 'unreachable' ? 'Upload failed. Is the server running?' : (result.code === 'storage_full' ? 'Upload failed. File storage is full.' : (REJECT[result.code] ?? 'Upload failed.')));
     input.value = '';
     setUploading(false);
     onPage(1);

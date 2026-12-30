@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid,
+  bigint, boolean, check, customType, date, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
@@ -9,6 +9,12 @@ export const INVOICE_STATUSES = [
   'received', 'extracting', 'needs_review', 'ready', 'pending_approval', 'approved', 'rejected', 'discarded',
 ] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => 'bytea',
+  // PGlite gives a plain Uint8Array, node-postgres a Buffer.
+  fromDriver: (value) => Buffer.from(value),
+});
 
 export const suppliers = pgTable('suppliers', {
   id: id(),
@@ -266,3 +272,10 @@ export const notifications = pgTable(
   },
   (t) => [index('notifications_due').on(t.status, t.nextAttemptAt)],
 );
+
+/** Uploaded files, where the host keeps no disk. Apart from invoices so that lists do not load them. */
+export const files = pgTable('files', {
+  key: text().primaryKey(),
+  bytes: bytea().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

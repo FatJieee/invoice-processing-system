@@ -39,3 +39,26 @@ test('an intake key too short to be safe stops the start', () => {
   expect(() => loadConfig({ ...env, INGEST_API_KEY: 'short' })).toThrow(/INGEST_API_KEY/);
   expect(loadConfig({ ...env, INGEST_API_KEY: '' }).ingestKey).toBeUndefined();
 });
+
+test('keeps files in the database when told to', () => {
+  expect(loadConfig({ ...env, STORAGE_DIR: 'db' }).storageDir).toBeNull();
+});
+
+test('listens to the machine alone and trusts no proxy unless told otherwise', () => {
+  expect(loadConfig(env)).toMatchObject({ host: '127.0.0.1', trustProxy: 0 });
+  expect(loadConfig({ ...env, HOST: '0.0.0.0', TRUST_PROXY: '2' })).toMatchObject({ host: '0.0.0.0', trustProxy: 2 });
+});
+
+test.each(['yes', '-1', '1.5'])('refuses TRUST_PROXY %j', (value) => {
+  expect(() => loadConfig({ ...env, TRUST_PROXY: value })).toThrow('TRUST_PROXY');
+});
+
+test('takes the public address Render gives, unless one is set', () => {
+  const hosted = { ...env, RENDER_EXTERNAL_URL: 'https://desk.onrender.com/' };
+  expect(loadConfig(hosted)).toMatchObject({
+    allowedOrigins: ['https://desk.onrender.com'], appBaseUrl: 'https://desk.onrender.com',
+  });
+  expect(loadConfig({ ...hosted, ALLOWED_ORIGINS: 'https://a.example', APP_BASE_URL: 'https://a.example' })).toMatchObject({
+    allowedOrigins: ['https://a.example'], appBaseUrl: 'https://a.example',
+  });
+});

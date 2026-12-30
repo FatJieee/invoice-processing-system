@@ -20,3 +20,9 @@ test('listens on the loopback address only', async () => {
   expect((server.address() as AddressInfo).address).toBe('127.0.0.1');
   server.close();
 });
+
+test('listens on every address when the host says so', async () => {
+  const server = await listen(express(), 0, '0.0.0.0');
+  expect((server.address() as AddressInfo).address).toBe('0.0.0.0');
+  server.close();
+});

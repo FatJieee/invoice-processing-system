@@ -43,6 +43,13 @@
       "when": 1798527667257,
       "tag": "0005_sad_catseye",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798536311556,
+      "tag": "0006_chemical_adam_destine",
+      "breakpoints": true
     }
   ]
 }

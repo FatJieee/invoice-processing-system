@@ -22,6 +22,8 @@ export type AppDeps = {
   appBaseUrl?: string;
   /** Without it the email intake refuses everything. */
   ingestKey?: string;
+  /** Proxies in front whose forwarded address is believed. */
+  trustProxy?: number;
 };
 
 export const DEFAULT_ORIGINS = ['127.0.0.1', 'localhost'].flatMap((host) => [`http://${host}:5173`, `http://${host}:3000`]);
@@ -59,6 +61,7 @@ const onError: ErrorRequestHandler = (error, _request, response, next) => {
 export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
+  if (deps.trustProxy) app.set('trust proxy', deps.trustProxy);
   const now = deps.now ?? (() => new Date());
   // Before the browser rules: n8n sends no Origin and has no session.
   app.use('/api/ingest', ingestRoutes(deps, now));

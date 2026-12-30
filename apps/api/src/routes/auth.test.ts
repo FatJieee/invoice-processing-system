@@ -107,3 +107,48 @@ test('a failed request logs no data from the error', async () => {
   expect(JSON.stringify(logged.mock.calls)).not.toContain('5123');
   logged.mockRestore();
 });
+
+/** One wrong password each for twenty accounts, as seen through the given forwarding header. */
+async function guess(target: Express, forwarded: (i: number) => string) {
+  for (let i = 0; i < 20; i++) {
+    await request(target).post('/api/auth/login').set('Origin', ORIGIN).set('X-Forwarded-For', forwarded(i))
+      .send({ email: `nobody${i}@example.test`, password: 'wrong-password' });
+  }
+}
+const signInFrom = (target: Express, forwarded: string) =>
+  request(target).post('/api/auth/login').set('Origin', ORIGIN).set('X-Forwarded-For', forwarded)
+    .send({ email: 'manager1@example.test', password: PASSWORD });
+const hosted = (trustProxy: number) =>
+  createApp({ db: t.db, storage: localStorage('unused'), onUploaded: () => {}, now: () => now, trustProxy });
+
+test('behind a proxy, one visitor being blocked leaves the others able to sign in', async () => {
+  const proxied = hosted(1);
+  // Whatever a visitor writes in the header themselves, the proxy adds their real address last.
+  await guess(proxied, (i) => `10.0.0.${i}, 203.0.113.7`);
+  expect((await signInFrom(proxied, '10.9.9.9, 203.0.113.7')).status).toBe(429);
+  expect((await signInFrom(proxied, '198.51.100.4')).status).toBe(200);
+});
+
+test('without a proxy the forwarding header is ignored', async () => {
+  const direct = hosted(0);
+  await guess(direct, (i) => `10.0.0.${i}`);
+  expect((await signInFrom(direct, '198.51.100.4')).status).toBe(429);
+});
+
+test('wrong passwords from elsewhere do not lock a user out', async () => {
+  const proxied = hosted(1);
+  for (let i = 0; i < 6; i++) {
+    await request(proxied).post('/api/auth/login').set('Origin', ORIGIN).set('X-Forwarded-For', '203.0.113.7')
+      .send({ email: 'manager1@example.test', password: 'wrong-password' });
+  }
+  expect((await signInFrom(proxied, '203.0.113.7')).status).toBe(429);
+  expect((await signInFrom(proxied, '198.51.100.4')).status).toBe(200);
+});
+
+test('a signed-in user can see which address the server takes them to have', async () => {
+  const proxied = hosted(1);
+  const cookie = (await signInFrom(proxied, '198.51.100.4')).headers['set-cookie']![0]!;
+  const seen = await request(proxied).get('/api/auth/address').set('Cookie', cookie).set('X-Forwarded-For', '10.0.0.1, 198.51.100.4');
+  expect(seen.body).toEqual({ address: '198.51.100.4' });
+  expect((await request(proxied).get('/api/auth/address')).status).toBe(401);
+});

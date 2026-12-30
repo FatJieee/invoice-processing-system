@@ -74,6 +74,11 @@ real model and costs money: about US$0.20 on `deepseek-flash` and US$0.60 on `de
 
 Each run keeps its invoices, their ground truth and the model's raw answers in `data/eval/`.
 
+## Deployment
+
+The application can run on free plans of Render and Neon, with PDFs kept in the database. See
+[docs/deployment.md](docs/deployment.md).
+
 ## Looking at the local database
 
 Stop `pnpm dev`, then run `pnpm db:studio` and open https://local.drizzle.studio. Money is stored in

@@ -29,9 +29,22 @@ export async function createDb(url: string): Promise<Connection> {
     const db = drizzlePglite(client, { schema });
     return { db, migrate: () => migratePglite(db, { migrationsFolder }), close: () => client.close() };
   }
-  const pool = new pg.Pool({ connectionString: url });
+  const pool = createPool(url);
   const db = drizzleNode(pool, { schema });
   return { db, migrate: () => migrateNode(db, { migrationsFolder }), close: closer(pool) };
+}
+
+export function createPool(url: string): pg.Pool {
+  // Checked here because the library's own error prints the whole address, password included.
+  if (!URL.canParse(url)) throw new Error('DATABASE_URL is not a valid database address');
+  const pool = new pg.Pool({ connectionString: url });
+  // A hosted database drops idle connections when it sleeps. Unheard, this would end the process;
+  // the pool opens a new connection for the next query.
+  const lost = (error: Error) => console.error('Database connection lost:', error.name);
+  pool.on('error', lost);
+  // The pool stops listening while a transaction holds a connection; the query itself still fails.
+  pool.on('connect', (client) => client.on('error', lost));
+  return pool;
 }
 
 /**
